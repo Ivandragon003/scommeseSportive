@@ -242,6 +242,27 @@ le richieste esplicite per partita o del feed essenziale Nightly.
 Quote sintetiche, compresi i completamenti del modello, restano interne:
 nessuna attribuzione bookmaker, value o ROI basati su quei prezzi.
 
+### Email sui crediti The Odds API
+
+Controllo opzionale alla fine delle esecuzioni effettive di Nightly Sync, anche
+se la fase di elaborazione fallisce dopo l'installazione delle dipendenze.
+Non riattiva il watchdog, non chiama The Odds API e non cambia i gate Nightly.
+Usa solo uno zero osservato negli header del provider o il suo codice esplicito
+di esaurimento, non il margine di riserva interno, un errore 429 o dati mancanti.
+Il messaggio parte al controllo successivo, non necessariamente in tempo reale.
+
+Per attivarlo dopo il deploy, configura le variabili GitHub
+`ODDS_QUOTA_EMAIL_ENABLED=true` e `ODDS_QUOTA_EMAIL_FROM` (mittente verificato
+su Resend), e i secret `ODDS_QUOTA_RESEND_API_KEY` e `ODDS_QUOTA_EMAIL_TO`
+(uno o due indirizzi separati da virgola, invii distinti). Non mettere questi valori nel repository.
+Usa lo stesso `ODDS_API_ACCOUNT_SCOPE` di Nightly e del gestore quote.
+La [migrazione 037](../../backend/migrations/037_odds_quota_email.sql) registra
+un solo invio per destinatario, account e mese UTC; non registra gli
+indirizzi. Il [servizio email](https://resend.com/docs/dashboard/emails/idempotency-keys)
+deduplica i tentativi ravvicinati. Dopo 23 ore un invio senza esito certo
+richiede controllo manuale, per non rischiare un duplicato. Un invio accettato
+dal servizio non garantisce il recapito nella posta in arrivo.
+
 ## Azioni manuali
 
 Le azioni nel dettaglio richiedono autenticazione e conferma dell'utente.

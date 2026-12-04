@@ -252,6 +252,8 @@ export const getMatchdayMap = (
 ) =>
   cachedGet<Record<string, number>>('/matches/matchdays', { params }, { cacheMs: CACHE_TTL.matchdays, ...options });
 
+export const CACHE_ONLY_MATCH_ODDS_TIMEOUT_MS = 4_000;
+
 export const getOddsForMatch = (params: {
   matchId?: string;
   cacheOnly?: boolean;
@@ -261,7 +263,10 @@ export const getOddsForMatch = (params: {
   awayTeam: string;
   commenceTime?: string;
 }, options?: { signal?: AbortSignal }) =>
-  API.post<ApiResponse<any>>('/scraper/odds/match', params, { timeout: 240000, ...(options?.signal ? { signal: options.signal } : {}) }).then(r => r.data);
+  API.post<ApiResponse<any>>('/scraper/odds/match', params, {
+    timeout: params.cacheOnly === true ? CACHE_ONLY_MATCH_ODDS_TIMEOUT_MS : 240_000,
+    ...(options?.signal ? { signal: options.signal } : {}),
+  }).then(r => r.data);
 
 export const createMatch = (match: any) =>
   API.post<ApiResponse<any>>('/matches', match).then(r => r.data);

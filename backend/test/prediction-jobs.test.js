@@ -61,6 +61,25 @@ test('completed response cache is bounded and a fresh service reports lost jobs 
   assert.equal(new PredictionJobService().get('owner', ids[2]), null);
 });
 
+test('a stalled job stops client polling but cannot launch parallel writes until its work settles', async () => {
+  const pending = deferred(); let now = 0;
+  const service = new PredictionJobService({ clock: () => now, responseWaitMs: 200 });
+  const input = { matchId: 'm1' };
+  const first = service.create('owner', input, () => pending.promise);
+  service.start(first.id); await flush();
+  now = 199; assert.equal(service.get('owner', first.id).status, 'RUNNING');
+  now = 200;
+  const stalled = service.get('owner', first.id);
+  assert.equal(stalled.status, 'FAILED'); assert.equal(stalled.responseStatus, 503);
+  assert.match(stalled.response.error, /troppo tempo/);
+  assert.equal(service.get('other', first.id), null);
+  assert.throws(() => service.create('owner', input, async () => success()), PredictionJobBusyError);
+  assert.throws(() => service.create('owner', { matchId: 'm2' }, async () => success()), PredictionJobBusyError);
+  pending.resolve(success()); await flush();
+  assert.equal(service.get('owner', first.id).status, 'COMPLETED');
+  assert.doesNotThrow(() => service.create('owner', { matchId: 'm2' }, async () => success()));
+});
+
 test('unexpected transport-envelope exceptions do not leak messages or leave an active slot', async () => {
   const service = new PredictionJobService();
   const job = service.create('owner', {}, async () => { throw new Error('https://example.invalid/?token=do-not-output'); });
@@ -85,7 +104,11 @@ async function fixture(t, options = {}) {
   const calls = [], scheduled = [], reads = [];
   const deny = (_target, key) => { throw new Error(`Unexpected DB operation: ${String(key)}`); };
   const research = new Proxy({ listLegacyDecisionViews: async (query) => { reads.push(query); return []; } }, { get: (target, key) => key in target ? target[key] : deny(target, key) });
-  const recommendations = new Proxy({ listDecisionViews: async () => { if (options.readFailure) throw new Error('fetch failed'); return options.recorded ? [options.recorded] : []; } }, { get: (target, key) => key in target ? target[key] : deny(target, key) });
+  const recommendations = new Proxy({ listDecisionViews: async () => {
+    if (options.readFailure) throw new Error('fetch failed');
+    if (options.pendingRead) return options.pendingRead;
+    return options.recorded ? [options.recorded] : [];
+  } }, { get: (target, key) => key in target ? target[key] : deny(target, key) });
   const db = new Proxy({ research, recommendations }, { get: (target, key) => key in target ? target[key] : deny(target, key) });
   const svc = { predict: async (body) => { calls.push(structuredClone(body)); if (options.predict) return options.predict(body);
     return { ...structuredClone(prediction), canonicalRecommendation: { selected: { selection: 'awayWin' } } }; } };
@@ -110,7 +133,7 @@ async function fixture(t, options = {}) {
   const request = async (path, body, headers = {}) => {
     const response = await fetch(`${base}${path}`, { method: body === undefined ? 'GET' : 'POST',
       headers: { 'content-type': 'application/json', origin: 'https://localhost', ...headers },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(3000) });
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(8000) });
     const text = await response.text();
     return { status: response.status, cache: response.headers.get('cache-control'), headers: response.headers,
       body: response.headers.get('content-type')?.includes('application/json') ? JSON.parse(text) : null };
@@ -215,4 +238,17 @@ test('explicit sporting-only fallback preserves forecast data and removes every 
   assert.equal(available.body.data.canonicalRecommendation, null);
   assert.deepEqual(available.body.data.valueOpportunities, []);
   assert.equal(available.body.data.bestValueOpportunity, null);
+});
+
+test('a stalled optional recommendation read cannot hold back completed sporting charts', async t => {
+  const pendingRead = deferred();
+  t.after(() => pendingRead.resolve([]));
+  const f = await fixture(t, { pendingRead: pendingRead.promise });
+  const response = await f.request('/predict', {
+    homeTeamId: 'h', awayTeamId: 'a', matchId: 'm1', allowSportingOnly: true,
+  });
+  assert.equal(response.status, 200);
+  assert.ok(response.body.data.goalProbabilities);
+  assert.equal(response.body.data.automaticRecommendationUnavailable, true);
+  assert.equal(response.body.data.canonicalRecommendation, null);
 });

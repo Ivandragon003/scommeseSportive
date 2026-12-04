@@ -1,3 +1,4 @@
+import { BrowserRouter } from 'react-router-dom';
 import { selectOption } from '../testSelect';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { LegacyBetsManager as BetsManager } from './BetsManager';
@@ -6,6 +7,8 @@ import * as api from '../utils/api';
 jest.mock('../utils/api');
 
 const mockedApi = api as jest.Mocked<typeof api>;
+beforeEach(() => { window.history.replaceState(null, '', '/bets'); });
+const renderBets = () => render(<BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><BetsManager activeUser="user1" /></BrowserRouter>);
 
 const budgetPayload = {
   total_budget: 1000,
@@ -58,7 +61,7 @@ describe('BetsManager', () => {
   });
 
   test('mostra giocate aperte e storico con stati leggibili', async () => {
-    render(<BetsManager activeUser="user1" />);
+    renderBets();
 
     expect((await screen.findAllByText('IN ATTESA')).length).toBeGreaterThan(0);
     expect(screen.getByText('VINTA')).toBeTruthy();
@@ -67,7 +70,7 @@ describe('BetsManager', () => {
   });
 
   test('traduce i mercati legacy e non espone i codici tecnici', async () => {
-    render(<BetsManager activeUser="user1" />);
+    renderBets();
 
     fireEvent.click(await screen.findByRole('button', { name: /Apri dettaglio Juventus Roma/i }));
     expect((await screen.findAllByText(/Pareggio non conta \(DNB\)/i)).length).toBeGreaterThan(0);
@@ -76,7 +79,7 @@ describe('BetsManager', () => {
   });
 
   test('applica i filtri istantaneamente senza ricaricare o oscurare la pagina', async () => {
-    render(<BetsManager activeUser="user1" />);
+    renderBets();
 
     await screen.findByRole('button', { name: 'Vinte' });
     expect(mockedApi.getBudget).toHaveBeenCalledTimes(1);
@@ -92,7 +95,7 @@ describe('BetsManager', () => {
   });
 
   test('mantiene lo storico consultabile quando la vista iniziale mostra le giocate aperte', async () => {
-    render(<BetsManager activeUser="user1" />);
+    renderBets();
 
     expect((await screen.findByRole('button', { name: 'In attesa' })).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('region', { name: /Giocate in attesa/i })).toBeTruthy();
@@ -101,7 +104,7 @@ describe('BetsManager', () => {
   });
 
   test('offre le viste mobile aperte chiuse e tutte senza richieste aggiuntive', async () => {
-    render(<BetsManager activeUser="user1" />);
+    renderBets();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Chiuse' }));
 
@@ -129,7 +132,7 @@ describe('BetsManager', () => {
       ],
     } as any);
 
-    render(<BetsManager activeUser="user1" />);
+    renderBets();
 
     selectOption(await screen.findByLabelText('Filtra storico per esito'), 'LOST');
     expect(screen.getByText(/Arsenal.*Chelsea/i)).toBeTruthy();
@@ -143,7 +146,7 @@ describe('BetsManager', () => {
     mockedApi.getBets.mockResolvedValue({ data: [...betsPayload,
       { ...betsPayload[1], bet_id: 'lost', home_team_name: 'Arsenal', away_team_name: 'Chelsea', status: 'LOST' },
     ] } as any);
-    render(<BetsManager activeUser="user1" />);
+    renderBets();
     fireEvent.click(await screen.findByRole('button', { name: 'Vinte' }));
     selectOption(screen.getByLabelText('Filtra storico per esito'), 'LOST');
     expect(screen.getByText(/Arsenal.*Chelsea/i)).toBeTruthy();
@@ -154,7 +157,7 @@ describe('BetsManager', () => {
   });
 
   test('espande una giocata mostrando le informazioni operative del mockup', async () => {
-    render(<BetsManager activeUser="user1" />);
+    renderBets();
 
     fireEvent.click(await screen.findByRole('button', { name: /Apri dettaglio Inter Milan/i }));
 
@@ -166,7 +169,7 @@ describe('BetsManager', () => {
   });
 
   test('filtra le giocate per un intervallo di date e permette di azzerarlo', async () => {
-    render(<BetsManager activeUser="user1" />);
+    renderBets();
 
     fireEvent.click(await screen.findByRole('button', { name: /Intervallo date/i }));
     fireEvent.change(screen.getByLabelText(/Data iniziale/i), { target: { value: '2026-04-22' } });
@@ -189,7 +192,7 @@ test('desktop closed view provides the same completed records without extra read
   jest.resetAllMocks();
   mockedApi.getBudget.mockResolvedValue({ data: budgetPayload } as any);
   mockedApi.getBets.mockResolvedValue({ data: betsPayload } as any);
-  render(<BetsManager activeUser="user1" />);
+  renderBets();
   fireEvent.click(await screen.findByRole('button', { name: 'Giocate chiuse' }));
   expect(screen.queryByRole('region', { name: 'Giocate aperte' })).toBeNull();
   expect(screen.getByText(/Juventus.*Roma/)).toBeTruthy();
@@ -200,7 +203,7 @@ test('expanded records retain return, profit and outcome when compact rows hide 
   jest.resetAllMocks();
   mockedApi.getBudget.mockResolvedValue({ data: budgetPayload } as any);
   mockedApi.getBets.mockResolvedValue({ data: betsPayload } as any);
-  render(<BetsManager activeUser="user1" />);
+  renderBets();
   fireEvent.click(await screen.findByRole('button', { name: 'Apri dettaglio Juventus Roma' }));
   expect(screen.getByText('Ritorno liquidato')).toBeTruthy();
   expect(screen.getByText('Profitto / perdita')).toBeTruthy();
@@ -215,9 +218,23 @@ test('expanded records retain return, profit and outcome when compact rows hide 
 
 test('recorded classification filters stay selected and remove only nonmatching history rows', async () => {
   mockedApi.getBets.mockResolvedValueOnce({data:[{...betsPayload[1],classification:'HIGH'},{...betsPayload[1],bet_id:'low',classification:'LOW',home_team_name:'Low Home'}]} as any);
-  render(<BetsManager activeUser="user1" />);await screen.findByRole('button',{name:'Apri dettaglio Low Home Roma'});
+  renderBets();await screen.findByRole('button',{name:'Apri dettaglio Low Home Roma'});
   const high=screen.getByRole('button',{name:'High',exact:true});fireEvent.click(high);
   expect(high.getAttribute('aria-pressed')).toBe('true');expect(screen.queryByRole('button',{name:'Apri dettaglio Low Home Roma'})).toBeNull();
   fireEvent.click(screen.getByRole('button',{name:'Apri dettaglio Juventus Roma'}));
   expect(screen.getByText('57%')).toBeTruthy();expect(screen.queryByText('Fonte quota')).toBeNull();
+});
+
+test('Bets view follows browser back navigation and keeps a valid Router history index', async () => {
+  mockedApi.getBudget.mockResolvedValue({ data: budgetPayload } as any);
+  mockedApi.getBets.mockResolvedValue({ data: betsPayload } as any);
+  renderBets();
+  const open = await screen.findByRole('button', { name: 'Aperte' });
+  expect(open.getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: 'Tutte' }));
+  expect(new URLSearchParams(window.location.search).get('betsView')).toBe('ALL');
+  expect(window.history.state.idx).toBe(1);
+  window.history.back();
+  await screen.findByRole('button', { name: 'Aperte', pressed: true });
+  expect(window.history.state.idx).toBe(0);
 });

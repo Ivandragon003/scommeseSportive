@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { getRecentMatches, getTeams, getUpcomingMatches } from '../utils/api';
 import {
   currentSeason,
@@ -12,10 +13,41 @@ export type MatchMode = 'upcoming' | 'recent';
 export function useMatchSelection() {
   const listRequest = useRef(0);
   const [teams, setTeams] = useState<any[]>([]);
-  const [competition, setCompetition] = useState(() => new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search).get('competition') ?? '');
-  const [season, setSeason] = useState(() => new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search).get('season') ?? currentSeason());
-  const [matchMode, setMatchMode] = useState<MatchMode>(() => new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search).get('mode') === 'recent' ? 'recent' : 'upcoming');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const competition = params.get('competition') ?? '';
+  const season = params.get('season') ?? currentSeason();
+  const matchMode: MatchMode = params.get('mode') === 'recent' ? 'recent' : 'upcoming';
+  const routeMatchId = params.get('match');
+  const routeDay = params.get('day');
+  const detailView = params.get('detail') === 'bets' ? 'bets' : 'sporting';
+  const patchUrl = useCallback((values: Record<string, string | null>, options: { replace?: boolean; state?: unknown } = {}) => {
+    const next = new URLSearchParams(location.search);
+    Object.entries(values).forEach(([name, value]) => value === null ? next.delete(name) : next.set(name, value));
+    if (next.toString() === new URLSearchParams(location.search).toString()) return;
+    navigate({ search: next.toString() }, { replace: options.replace, state: 'state' in options ? options.state : location.state });
+  }, [location.search, location.state, navigate]);
+  const setCompetition = (value: string) => patchUrl({ competition: value || null, day: null, match: null, detail: null }, { replace: true, state: null });
+  const setSeason = (value: string) => patchUrl({ season: value, day: null, match: null, detail: null }, { replace: true, state: null });
+  const setMatchMode = (value: MatchMode) => patchUrl({ mode: value, day: null, match: null, detail: null }, { state: null });
+  const openMatch = (match: any) => {
+    const keys = ['match_id', 'competition', 'date', 'home_team_id', 'away_team_id', 'home_team_name', 'away_team_name',
+      ...['goals', 'xg', 'shots', 'shots_on_target', 'corners', 'fouls', 'yellow_cards', 'red_cards']
+        .flatMap(stat => [`home_${stat}`, `away_${stat}`])];
+    const predictionDetail = Object.fromEntries(keys.map(key => [key, match[key]]));
+    patchUrl({ match: String(match.match_id), detail: null }, { state: { predictionDetail, fromPredictionList: true } });
+  };
+  const closeMatch = () => {
+    if (location.state?.fromPredictionList === true && location.state?.predictionDetail?.match_id != null
+      && String(location.state.predictionDetail.match_id) === routeMatchId) navigate(-1);
+    else patchUrl({ match: null, detail: null }, { replace: true, state: null });
+  };
   const [upcomingLoading, setUpcomingLoading] = useState(false);
+  const [upcomingFilterKey, setUpcomingFilterKey] = useState<string | null>(null);
+  const [recentFilterKey, setRecentFilterKey] = useState<string | null>(null);
+  const filterKey = JSON.stringify([competition, season]);
+  const visibleListLoaded = (matchMode === 'recent' ? recentFilterKey : upcomingFilterKey) === filterKey;
   const [upcoming, setUpcoming] = useState<any[]>([]);
   const [recentMatches, setRecentMatches] = useState<any[]>([]);
   const [activeMatchId, setActiveMatchId] = useState<string | null>(null);
@@ -57,13 +89,14 @@ export function useMatchSelection() {
       if (requestId === listRequest.current) {
         setNow(Date.now());
         setUpcoming(response.data ?? []);
+        setUpcomingFilterKey(filterKey);
       }
     } catch {
-      if (requestId === listRequest.current) { setUpcoming([]); setAutoSyncMsg("Impossibile aggiornare il calendario. Riprova."); }
+      if (requestId === listRequest.current) { setUpcoming([]); setUpcomingFilterKey(filterKey); setAutoSyncMsg("Impossibile aggiornare il calendario. Riprova."); }
     } finally {
       if (requestId === listRequest.current) setUpcomingLoading(false);
     }
-  }, [competition, season]);
+  }, [competition, season, filterKey]);
 
   const loadRecent = useCallback(async (force = false) => {
     const requestId = ++listRequest.current;
@@ -74,13 +107,13 @@ export function useMatchSelection() {
         season: season || undefined,
         limit: 160,
       }, ...(force ? [{ force: true }] : []));
-      if (requestId === listRequest.current) setRecentMatches(response.data ?? []);
+      if (requestId === listRequest.current) { setRecentMatches(response.data ?? []); setRecentFilterKey(filterKey); }
     } catch {
-      if (requestId === listRequest.current) { setRecentMatches([]); setAutoSyncMsg("Impossibile aggiornare il calendario. Riprova."); }
+      if (requestId === listRequest.current) { setRecentMatches([]); setRecentFilterKey(filterKey); setAutoSyncMsg("Impossibile aggiornare il calendario. Riprova."); }
     } finally {
       if (requestId === listRequest.current) setUpcomingLoading(false);
     }
-  }, [competition, season]);
+  }, [competition, season, filterKey]);
 
   const refreshVisibleMatches = useCallback(async (force = false) => {
     if (matchMode === 'recent') {
@@ -98,26 +131,18 @@ export function useMatchSelection() {
     void refreshVisibleMatches();
   }, [refreshVisibleMatches]);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (competition) params.set('competition', competition); else params.delete('competition');
-    if (season) params.set('season', season); else params.delete('season');
-    params.set('mode', matchMode);
-    window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params.toString()}`);
-  }, [competition, season, matchMode]);
-
   const comps = useMemo(
     () => Array.from(new Set(['Serie A', ...teams.map((team: any) => team.competition).filter(Boolean)])),
     [teams]
   );
 
-  const visibleMatches = useMemo(() => matchMode === 'recent'
+  const visibleMatches = useMemo(() => !visibleListLoaded ? [] : matchMode === 'recent'
     ? recentMatches.filter(match => match.home_goals != null && match.away_goals != null)
     : upcoming.filter(match => {
       const kickoff = parseMatchDateValue(match.date)?.getTime();
       return match.home_goals == null && match.away_goals == null
         && kickoff !== undefined && kickoff > now;
-    }), [matchMode, recentMatches, upcoming, now]);
+    }), [matchMode, recentMatches, upcoming, now, visibleListLoaded]);
 
   const groupedMatches = useMemo(() => {
     const grouped = new Map<string, Array<any & { __ts: number }>>();
@@ -150,16 +175,24 @@ export function useMatchSelection() {
       }));
   }, [visibleMatches, matchMode]);
 
+  const savedMatch = location.state?.predictionDetail;
   const activeMatchRow = useMemo(() => {
-    const matchIndex = new Map<string, any>();
-    for (const match of visibleMatches) {
-      matchIndex.set(String(match.match_id ?? ''), match);
-    }
-    return matchIndex.get(String(activeMatchId ?? '')) ?? null;
-  }, [activeMatchId, visibleMatches]);
+    if (!routeMatchId) return null;
+    const find = (rows: any[]) => rows.find(match => String(match.match_id ?? '') === routeMatchId);
+    // Keep an open fixture visible across kickoff, list filters and list refreshes.
+    return find(recentMatches) ?? find(upcoming)
+      ?? (String(savedMatch?.match_id ?? '') === routeMatchId ? savedMatch : null);
+  }, [routeMatchId, recentMatches, upcoming, savedMatch]);
 
   return {
     teams,
+    routeMatchId,
+    routeDay,
+    detailView,
+    openMatch,
+    closeMatch,
+    patchUrl,
+    visibleListLoaded,
     competition,
     season,
     matchMode,

@@ -141,6 +141,7 @@ jobs:
         run: node backend/scripts/nightly-schedule-guard.js
 
       - name: Install backend dependencies
+        id: backend_dependencies
         if: steps.nightly_guard.outputs.run == 'true'
         working-directory: backend
         run: npm ci
@@ -161,6 +162,18 @@ jobs:
       - name: Confirm enabled A/C completion
         if: success() && steps.nightly_guard.outputs.run == 'true' && vars.RESEARCH_NIGHTLY_ENABLED == 'true' && vars.RESEARCH_NIGHTLY_RECOMMENDATION_ENABLED == 'true' && !inputs.ordinary_match_ids
         run: echo "Enabled A/C nightly completed after all required data gates."
+
+      - name: Send optional The Odds API quota email
+        if: ${{ !cancelled() && vars.ODDS_QUOTA_EMAIL_ENABLED == 'true' && steps.backend_dependencies.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        working-directory: backend
+        env:
+          ODDS_QUOTA_EMAIL_ENABLED: 'true'
+          ODDS_QUOTA_RESEND_API_KEY: ${{ secrets.ODDS_QUOTA_RESEND_API_KEY }}
+          ODDS_QUOTA_EMAIL_FROM: ${{ vars.ODDS_QUOTA_EMAIL_FROM }}
+          ODDS_QUOTA_EMAIL_TO: ${{ secrets.ODDS_QUOTA_EMAIL_TO }}
+        run: node scripts/notify-odds-quota.js
 
       - name: Upload backend sync log
         if: always()

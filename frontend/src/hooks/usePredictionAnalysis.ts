@@ -41,6 +41,8 @@ export function usePredictionAnalysis({
   setTab,
 }: UsePredictionAnalysisParams) {
   const [pred, setPred] = useState<any>(null);
+  // Display-only result; quote refreshes still clear the actionable prediction.
+  const [sportingPred, setSportingPred] = useState<any>(null);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadingMatchId, setLoadingMatchId] = useState<string | null>(null);
@@ -91,6 +93,7 @@ export function usePredictionAnalysis({
     cancelAdvice?.();
     inFlightAnalysisRef.current = null;
     setPred(null);
+    setSportingPred(null);
     setAnalysisError(null);
     setActiveMatchId(null);
     setLoading(false);
@@ -133,6 +136,7 @@ export function usePredictionAnalysis({
       setAnalysisCacheKey(cacheKey);
       setActiveMatchId(resolvedMatchId);
       setPred(cached.pred);
+      setSportingPred(cached.pred);
       setOdds(cached.odds);
       setBookmakerBySelection(cached.bookmakerBySelection);
       setAnalysisBookmakers(cached.analysisBookmakers);
@@ -163,6 +167,7 @@ export function usePredictionAnalysis({
 
     setTab('1x2');
     setPred(null);
+    setSportingPred((previous: any) => String(previous?.matchId ?? '') === resolvedMatchId ? previous : null);
     setLoading(true);
 
     try {
@@ -205,6 +210,7 @@ export function usePredictionAnalysis({
         };
 
         setPred(replayPrediction);
+        setSportingPred(replayPrediction);
         applyOdds(replayOdds);
         setMarketsRequested(requestedMarkets);
         setOddsMsg(replayData.analysisDisclaimer ?? 'Replay statistico su partita gia giocata.');
@@ -240,11 +246,13 @@ export function usePredictionAnalysis({
         onBasePrediction: (basePrediction) => {
           if (requestId !== analyzeReqRef.current) return;
           setPred(basePrediction);
+          setSportingPred(basePrediction);
         },
       });
       if (requestId !== analyzeReqRef.current) return;
 
       setPred(result.finalPred);
+      if (result.finalPred) setSportingPred(result.finalPred);
       setOdds(result.appliedOdds);
       setBookmakerBySelection(result.bookmakerBySelection);
       setAnalysisBookmakers(result.analysisBookmakers);
@@ -311,6 +319,7 @@ export function usePredictionAnalysis({
 
   return {
     pred,
+    sportingPred,
     loading,
     loadingMatchId,
     analysisError,

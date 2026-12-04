@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { AppSelect } from '../components/common/AppSelect';
 import {
   CalendarDays,
@@ -44,11 +45,7 @@ interface DateRange {
 
 type BetView = 'PENDING' | 'CLOSED' | 'ALL' | 'WON' | 'LOST' | 'VOID';
 
-const readFiltersFromUrl = () => {
-  if (!window.location.pathname.endsWith('/bets')) {
-    return { search: '', view: 'PENDING' as BetView, historyOutcome: '', historyCompetition: '', dateRange: { from: '', to: '' } };
-  }
-  const params = new URLSearchParams(window.location.search);
+const readFiltersFromUrl = (params: URLSearchParams) => {
   const view = params.get('betsView') as BetView | null;
   return {
     search: params.get('betsSearch') ?? '',
@@ -142,22 +139,24 @@ const BetRow: React.FC<{
 };
 
 export const LegacyBetsManager: React.FC<BetsManagerProps> = ({ activeUser, readOnly = false, wallet }) => {
-  const initialFilters = useMemo(readFiltersFromUrl, []);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const navigationType = useNavigationType();
+  const query = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const { search, view, historyOutcome, historyCompetition, dateRange } = useMemo(() => readFiltersFromUrl(query), [query]);
+  const modelParam = query.get('model');
+  const model: BetModel = modelParam === 'baseline' ? 'A' : modelParam === 'A' || modelParam === 'C' ? modelParam : 'all';
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [historyLimit, setHistoryLimit] = useState(80);
-  const [search, setSearch] = useState(initialFilters.search);
-  const [view, setView] = useState<BetView>(initialFilters.view);
-  const [historyOutcome, setHistoryOutcome] = useState(initialFilters.historyOutcome);
   const [qualities, setQualities] = useState<string[]>([]);
-  const [historyCompetition, setHistoryCompetition] = useState(initialFilters.historyCompetition);
   const [datePanelOpen, setDatePanelOpen] = useState(false);
-  const [draftDateRange, setDraftDateRange] = useState<DateRange>(initialFilters.dateRange);
-  const [dateRange, setDateRange] = useState<DateRange>(initialFilters.dateRange);
+  const [draftDateRange, setDraftDateRange] = useState<DateRange>(dateRange);
   const legacy = useBudgetManagerData(activeUser, { readOnly });
-  const [model, setModel] = useState<BetModel>(() => {
-    const value = new URLSearchParams(window.location.search).get('model');
-    return value === 'baseline' ? 'A' : value === 'A' || value === 'C' ? value : 'all';
-  });
+  const updateFilters = (values: Record<string, string>, replace = true) => {
+    const next = new URLSearchParams(query);
+    Object.entries(values).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key));
+    if (next.toString() !== query.toString()) navigate({ search: next.toString() }, { replace, state: location.state });
+  };
   const merged = useMemo(() => wallet ? unifiedBetRows(legacy.bets, wallet.data?.bets.rows || []) : legacy.bets, [wallet, legacy.bets]);
   const bets = merged.filter((bet) => model === 'all' || betModel(bet) === model);
   const pendingBets = bets.filter((bet) => bet.status === 'PENDING');
@@ -166,33 +165,9 @@ export const LegacyBetsManager: React.FC<BetsManagerProps> = ({ activeUser, read
   const refresh = () => { void legacy.loadAll(); wallet?.refresh(); };
 
 
-  useEffect(() => {
-    const writeFilters = () => {
-      if (!window.location.pathname.endsWith('/bets')) return;
-      const params = new URLSearchParams(window.location.search);
-      const values: Record<string, string> = {
-        betsSearch: search, betsView: view, betsOutcome: historyOutcome, betsCompetition: historyCompetition,
-        betsFrom: dateRange.from, betsTo: dateRange.to, model: model === 'all' ? '' : model,
-      };
-      Object.entries(values).forEach(([key, value]) => value ? params.set(key, value) : params.delete(key));
-      window.history.replaceState(window.history.state, '', `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`);
-    };
-    writeFilters();
-  }, [search, view, historyOutcome, historyCompetition, dateRange, model, qualities]);
-
   useEffect(() => { setHistoryLimit(80); }, [search, view, historyOutcome, historyCompetition, dateRange, model, qualities]);
-
-  useEffect(() => {
-    const restoreFilters = () => {
-      const next = readFiltersFromUrl();
-      setSearch(next.search); setView(next.view); setHistoryOutcome(next.historyOutcome); setHistoryCompetition(next.historyCompetition);
-      setDateRange(next.dateRange); setDraftDateRange(next.dateRange); setExpandedId(null);
-      const nextModel = new URLSearchParams(window.location.search).get('model');
-      setModel(nextModel === 'A' || nextModel === 'C' || nextModel === 'baseline' ? nextModel : 'all');
-    };
-    window.addEventListener('popstate', restoreFilters);
-    return () => window.removeEventListener('popstate', restoreFilters);
-  }, []);
+  useEffect(() => { setDraftDateRange({ from: dateRange.from, to: dateRange.to }); }, [dateRange.from, dateRange.to]);
+  useEffect(() => { if (navigationType === 'POP') setExpandedId(null); }, [location.key, navigationType]);
 
   const normalizedSearch = search.trim().toLocaleLowerCase('it');
   const competitions = useMemo(() => Array.from(new Set(
@@ -232,13 +207,13 @@ export const LegacyBetsManager: React.FC<BetsManagerProps> = ({ activeUser, read
       ? { from: draftDateRange.to, to: draftDateRange.from }
       : draftDateRange;
     setDraftDateRange(nextRange);
-    setDateRange(nextRange);
+    updateFilters({ betsFrom: nextRange.from, betsTo: nextRange.to }, false);
     setDatePanelOpen(false);
   };
   const resetDateRange = () => {
     const emptyRange = { from: '', to: '' };
     setDraftDateRange(emptyRange);
-    setDateRange(emptyRange);
+    updateFilters({ betsFrom: '', betsTo: '' }, false);
     setDatePanelOpen(false);
   };
   const toggle = (bet: any) => {
@@ -246,12 +221,10 @@ export const LegacyBetsManager: React.FC<BetsManagerProps> = ({ activeUser, read
     setExpandedId((current) => current === id ? null : id);
   };
   const changeView = (next: BetView) => {
-    setView(next);
-    setHistoryOutcome('');
+    updateFilters({ betsView: next, betsOutcome: '' }, false);
   };
   const changeHistoryOutcome = (next: string) => {
-    setHistoryOutcome(next);
-    if (view === 'WON' || view === 'LOST' || view === 'VOID') setView('CLOSED');
+    updateFilters({ betsOutcome: next, ...(['WON', 'LOST', 'VOID'].includes(view) ? { betsView: 'CLOSED' } : {}) }, false);
   };
 
   return (
@@ -292,9 +265,9 @@ export const LegacyBetsManager: React.FC<BetsManagerProps> = ({ activeUser, read
               ))}
             </div>
             <div className="bets-toolbar__right">
-              {wallet && <label className="bets-model-filter"><span>Modello</span><AppSelect aria-label="Modello" value={model} onChange={(value) => { setModel(value as BetModel); setExpandedId(null); }} options={[{value:'all',label:'Tutti i modelli'},{value:'A',label:'Modello A'},{value:'C',label:'Modello C'}]} /></label>}
+              {wallet && <label className="bets-model-filter"><span>Modello</span><AppSelect aria-label="Modello" value={model} onChange={(value) => { updateFilters({ model: value === 'all' ? '' : value }, false); setExpandedId(null); }} options={[{value:'all',label:'Tutti i modelli'},{value:'A',label:'Modello A'},{value:'C',label:'Modello C'}]} /></label>}
               {wallet && <button type="button" className="fp-btn fp-btn-ghost bets-refresh" aria-label="Aggiorna giocate" onClick={refresh} disabled={loading}><RefreshCw size={17} aria-hidden="true" /><span>Aggiorna giocate</span></button>}
-              <label className="bets-search"><Search size={18} aria-hidden="true" /><span className="sr-only">Cerca una giocata</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cerca per partita o competizione" /></label>
+              <label className="bets-search"><Search size={18} aria-hidden="true" /><span className="sr-only">Cerca una giocata</span><input value={search} onChange={(event) => updateFilters({ betsSearch: event.target.value })} placeholder="Cerca per partita o competizione" /></label>
               <div className="bets-date-filter">
                 <button
                   type="button"
@@ -344,7 +317,7 @@ export const LegacyBetsManager: React.FC<BetsManagerProps> = ({ activeUser, read
               <div><History size={22} aria-hidden="true" /><h2 id="history-title">Storico giocate</h2><span className="fp-badge">{visibleHistoryBets.length}</span></div>
               <div className="bets-history-filters">
                 <label><span className="sr-only">Filtra storico per esito</span><AppSelect aria-label="Filtra storico per esito" value={historyOutcome} onChange={changeHistoryOutcome} options={[{value:'',label:'Tutti gli esiti'},{value:'WON',label:'Vinte'},{value:'LOST',label:'Perse'},{value:'VOID',label:'Annullate'}]} /></label>
-                <label><span className="sr-only">Filtra storico per competizione</span><AppSelect aria-label="Filtra storico per competizione" value={historyCompetition} onChange={setHistoryCompetition} options={[{value:'',label:'Tutte le competizioni'}, ...competitions.map((competition) => ({value:competition,label:competition}))]} /></label>
+                <label><span className="sr-only">Filtra storico per competizione</span><AppSelect aria-label="Filtra storico per competizione" value={historyCompetition} onChange={value => updateFilters({ betsCompetition: value }, false)} options={[{value:'',label:'Tutte le competizioni'}, ...competitions.map((competition) => ({value:competition,label:competition}))]} /></label>
               </div>
               <QualityFilters value={qualities} onChange={setQualities} />
             </div>

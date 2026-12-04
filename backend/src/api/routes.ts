@@ -4,7 +4,7 @@ import { buildResearchOverview } from '../research/ResearchOverview';
 import { buildResearchComparison } from '../research/ResearchComparison';
 import { buildAppWallets, isAppWalletQueryError, parseAppWalletQuery, targetsAppWallet } from '../services/AppWalletService';
 import { readEffectiveResearchDecisions, projectAutomaticRecommendationA } from '../research/ResearchRecommendationView';
-import { settleResearchBets } from '../research/ResearchRuntime';
+import { inspectPendingResearchSettlements, settleResearchBets } from '../research/ResearchRuntime';
 import { paperBetOverview, settlePaperModelBets } from '../research/PaperModelBetLedger';
 import { ChallengerPreviewService } from '../research/ChallengerPreviewService';
 import { ManualModelBetService, ManualModelActionError } from '../services/ManualModelBetService';
@@ -154,6 +154,8 @@ const DEFAULT_BULK_ODDS_FALLBACK_GRACE_MS = 15_000;
 const DEFAULT_MATCH_ODDS_ROUTE_TIMEOUT_MS = 60_000;
 const DEFAULT_MATCH_ODDS_FALLBACK_GRACE_MS = 15_000;
 const DEFAULT_BACKTEST_ROUTE_TIMEOUT_MS = 10 * 60 * 1000;
+const MATCH_ODDS_CACHE_READ_TIMEOUT_MS = 2_500;
+const SPORTING_RECOMMENDATION_READ_TIMEOUT_MS = 3_000;
 
 const parsePositiveIntEnvValue = (name: string, fallback: number): number => {
   const raw = Number.parseInt(String(process.env[name] ?? '').trim(), 10);
@@ -1526,8 +1528,11 @@ const runPrediction = async (body: any): Promise<any> => {
   const matchId = String(body?.matchId ?? '').trim();
   const formatted = { ...formatPrediction(pred), canonicalRecommendation: pred.canonicalRecommendation };
   try {
-    const recorded = matchId ? await readEffectiveResearchDecisions(db.research, db.recommendations,
+    const recordedLookup = matchId ? readEffectiveResearchDecisions(db.research, db.recommendations,
       { matchId, family: 'A', limit: 20, includeForecasts: true }) : null;
+    const recorded = recordedLookup && body.allowSportingOnly === true
+      ? await withTimeout(recordedLookup, SPORTING_RECOMMENDATION_READ_TIMEOUT_MS, 'sporting recommendation read')
+      : await recordedLookup;
     return projectAutomaticRecommendationA(formatted, recorded?.effective.find((decision) => decision.family === 'A'));
   } catch (error) {
     if (body.allowSportingOnly !== true) throw error;
@@ -2098,6 +2103,12 @@ for (const [path, action] of [['/wallets/bets/manual', 'place'], ['/wallets/oppo
     }
   });
 }
+
+router.get('/research/settlements/pending', async (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try { return res.json({ success: true, data: await inspectPendingResearchSettlements(db) }); }
+  catch { return res.status(503).json({ success: false, error: 'Diagnosi delle giocate in attesa non disponibile.' }); }
+});
 
 router.post('/research/settle', async (_req: Request, res: Response) => {
   try {
@@ -4007,9 +4018,15 @@ router.post('/scraper/odds/match', async (req: Request, res: Response) => {
     // live endpoint. The page must still use its most recent real, traced
     // bookmaker snapshot instead of showing a false "quote non trovate".
     const snapshotMatchId = String(matchId ?? '').trim();
-    const latestSnapshot = snapshotMatchId
-      ? await db.getLatestRealOddsSnapshotForMatch(snapshotMatchId)
-      : null;
+    const cacheOnly = req.body?.cacheOnly === true;
+    const snapshotLookup = snapshotMatchId ? db.getLatestRealOddsSnapshotForMatch(snapshotMatchId) : null;
+    let snapshotUnavailable = false;
+    const latestSnapshot = snapshotLookup && cacheOnly
+      ? await withTimeout(snapshotLookup, MATCH_ODDS_CACHE_READ_TIMEOUT_MS, 'match odds cache read').catch(() => {
+        snapshotUnavailable = true;
+        return null;
+      })
+      : await snapshotLookup;
     const snapshotOdds = sanitizeOddsMap(latestSnapshot?.liveSelectedOdds ?? latestSnapshot?.selectedOdds ?? {});
     const snapshotAllBookmakerOdds = latestSnapshot?.allBookmakerOdds ?? {};
     const snapshotAnalysisBundle = buildCoherentBookmakerOddsBundle(
@@ -4066,10 +4083,12 @@ router.post('/scraper/odds/match', async (req: Request, res: Response) => {
       return res.json({ success: true, data: snapshotPayload });
     }
 
-    if (req.body?.cacheOnly === true) {
+    if (cacheOnly) {
       return res.json({ success: true, data: { found: false, source: 'odds_unavailable',
         analysisOdds: {}, selectedOdds: {}, bookmakerBySelection: {}, analysisBookmakers: [],
-        marketsRequested: [], message: 'Nessuna quota reale recente salvata. Consultazione senza richieste al bookmaker.',
+        marketsRequested: [], message: snapshotUnavailable
+          ? 'Lettura delle quote salvate non disponibile. Analisi sportiva senza quote.'
+          : 'Nessuna quota reale recente salvata. Consultazione senza richieste al bookmaker.',
         cacheOnly: true, usedSyntheticOdds: false } });
     }
 

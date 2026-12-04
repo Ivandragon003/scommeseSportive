@@ -6,9 +6,9 @@ import { researchProviderTeamNames, verifiedBookmakerNames } from './ResearchFix
 import { baselineManifest, buildForecastInput, ForecastInput, ResearchMatch, TOP5_COMPETITIONS } from './ForecastCore';
 import { HybridArtifact, predictHybrid, validateArtifact } from './CatBoostModel';
 import { CalibrationSample, explainResearchDecision, ResearchQuote } from './ResearchEvaluation';
-import { normalizeScoreMatrix, scoreMatrixMarkets, settleGoalQuote } from './GoalSettlement';
+import { GoalSettlement, normalizeScoreMatrix, scoreMatrixMarkets, settleGoalQuote } from './GoalSettlement';
 import { isChallengerTeamMarketPolicy, challengerAllowedMarkets, usesChallengerTeamMarkets } from './ChallengerMarketCoverage';
-import { settleAppRecommendationQuote } from './AppRecommendationQuotes';
+import { appQuoteMissingStatisticFields, appQuoteSettlementSupported, settleAppRecommendationQuote } from './AppRecommendationQuotes';
 import { CoherentCalibrationMode, CoherentCalibrationProfile, COHERENT_PROBABILITY_PROTOCOL, applyCoherentProbabilityPipeline, coherentProbabilityPipelineHash } from './CoherentProbabilityPipeline';
 import { researchHash } from './ResearchStore';
 import { buildProbabilityConfiguration } from './ProbabilityConfiguration';
@@ -138,28 +138,81 @@ export function researchBookmakerProbabilities(quotes: ResearchQuote[]): Record<
   return output;
 }
 
+type UnresolvedResearchSettlement =
+  | { reason: 'match_not_found' | 'quote_missing' | 'quote_unsupported' | 'settlement_rule_unresolved'; missingFields?: never }
+  | { reason: 'final_score_missing_or_invalid' | 'match_statistics_missing_or_invalid'; missingFields: string[] };
+type ResearchSettlementAssessment = UnresolvedResearchSettlement
+  | { outcome: GoalSettlement & { returnMultiplier: number }; homeGoals: number; awayGoals: number; appExecution: boolean };
+type ResearchSettlementReadDb = { research: Pick<RuntimeDb['research'], 'listPendingSettlementBets'>; getMatchById: RuntimeDb['getMatchById'] };
+type ResearchSettlementDetailMetadata = { betId: string; matchId: string; family: string; market: string | null;
+  selection: string | null; kickoffAt: string | null; matchLabel: string | null };
+export type ResearchPendingSettlementDetail = ResearchSettlementDetailMetadata
+  & (UnresolvedResearchSettlement | { reason: 'ready_for_settlement'; missingFields?: never });
+
+const observedSettlementGoals = (value: unknown): number | null => {
+  if ((typeof value !== 'number' && typeof value !== 'string') || (typeof value === 'string' && !value.trim())) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+};
+
+function assessResearchSettlement(bet: Record<string, any>, match: Record<string, any> | null): ResearchSettlementAssessment {
+  if (!match) return { reason: 'match_not_found' };
+  const homeGoals = observedSettlementGoals(match.home_goals), awayGoals = observedSettlementGoals(match.away_goals);
+  if (homeGoals === null || awayGoals === null) {
+    const missingFields = [];
+    if (homeGoals === null) missingFields.push('home_goals');
+    if (awayGoals === null) missingFields.push('away_goals');
+    return { reason: 'final_score_missing_or_invalid', missingFields };
+  }
+  const quote = bet.snapshot?.quote;
+  if (!quote) return { reason: 'quote_missing' };
+  const appExecution = (!!bet.executionDecisionId || bet.snapshot?.decisionMode === 'MANUAL')
+    && (bet.family === 'A' || bet.family === 'C' && (isChallengerTeamMarketPolicy(bet.snapshot?.marketPolicyVersion)
+      || isChallengerTeamMarketPolicy(bet.snapshot?.probabilityConfiguration?.marketPolicyVersion)
+      || isChallengerTeamMarketPolicy(quote.marketPolicyVersion)));
+  const outcome = appExecution ? settleAppRecommendationQuote(quote, { ...match, home_goals: homeGoals, away_goals: awayGoals })
+    : settleGoalQuote(quote, homeGoals, awayGoals);
+  const multiplier = outcome.returnMultiplier;
+  if (multiplier !== null) return { outcome: { ...outcome, returnMultiplier: multiplier }, homeGoals, awayGoals, appExecution };
+  if (!appExecution || !appQuoteSettlementSupported(quote)) return { reason: 'quote_unsupported' };
+  const missingFields = appQuoteMissingStatisticFields(quote, match);
+  return missingFields.length ? { reason: 'match_statistics_missing_or_invalid', missingFields } : { reason: 'settlement_rule_unresolved' };
+}
+
+/** Only reads frozen pending bets and already-stored fixture evidence. Never schedules or settles. */
+export async function inspectPendingResearchSettlements(db: ResearchSettlementReadDb): Promise<{
+  checked: number; ready: number; unresolved: number; pendingDetails: ResearchPendingSettlementDetail[];
+}> {
+  const bets = await db.research.listPendingSettlementBets();
+  const pendingDetails: ResearchPendingSettlementDetail[] = [];
+  const matches = new Map<string, Record<string, any> | null>();
+  let ready = 0;
+  for (const bet of bets) {
+    if (!matches.has(bet.matchId)) matches.set(bet.matchId, await db.getMatchById(bet.matchId));
+    const match = matches.get(bet.matchId) ?? null, assessment = assessResearchSettlement(bet, match);
+    const quote = bet.snapshot?.quote;
+    const safeText = (value: unknown): string | null => typeof value === 'string' && value.trim() ? value : null;
+    const home = safeText(match?.home_team_name), away = safeText(match?.away_team_name);
+    const metadata = { betId: bet.id, matchId: bet.matchId, family: bet.family,
+      market: safeText(quote?.market), selection: safeText(quote?.selection) ?? safeText(bet.selection),
+      kickoffAt: safeText(match?.date) ?? safeText(bet.snapshot?.kickoffAt),
+      matchLabel: home && away ? home + ' - ' + away : safeText(bet.snapshot?.matchLabel) };
+    if ('reason' in assessment) pendingDetails.push({ ...metadata, ...assessment });
+    else { ready++; pendingDetails.push({ ...metadata, reason: 'ready_for_settlement' }); }
+  }
+  return { checked: bets.length, ready, unresolved: bets.length - ready, pendingDetails };
+}
+
 /** This performs no registration; completed results settle only existing research bets. */
 export async function settleResearchBets(db: RuntimeDb): Promise<{ checked: number; settled: number; unresolved: number }> {
   const bets = await db.research.listBets({ status: 'PENDING' });
   const summary = { checked: bets.length, settled: 0, unresolved: 0 };
-  const observedGoals = (value: unknown): number | null => {
-    if ((typeof value !== 'number' && typeof value !== 'string') || (typeof value === 'string' && !value.trim())) return null;
-    const parsed = Number(value);
-    return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
-  };
   for (const bet of bets) {
     const match = await db.getMatchById(bet.matchId);
-    if (!match) { summary.unresolved++; continue; }
-    const homeGoals = observedGoals(match.home_goals), awayGoals = observedGoals(match.away_goals);
-    if (homeGoals === null || awayGoals === null) { summary.unresolved++; continue; }
+    const assessment = assessResearchSettlement(bet, match);
+    if ('reason' in assessment) { summary.unresolved++; continue; }
+    const { outcome, homeGoals, awayGoals, appExecution } = assessment;
     const quote = bet.snapshot?.quote;
-    const appExecution = (!!bet.executionDecisionId || bet.snapshot?.decisionMode === 'MANUAL')
-      && (bet.family === 'A' || bet.family === 'C' && (isChallengerTeamMarketPolicy(bet.snapshot?.marketPolicyVersion)
-        || isChallengerTeamMarketPolicy(bet.snapshot?.probabilityConfiguration?.marketPolicyVersion)
-        || isChallengerTeamMarketPolicy(bet.snapshot?.quote?.marketPolicyVersion)));
-    const outcome = appExecution ? settleAppRecommendationQuote(quote, { ...match, home_goals: homeGoals, away_goals: awayGoals })
-      : settleGoalQuote(quote, homeGoals, awayGoals);
-    if (outcome.returnMultiplier == null) { summary.unresolved++; continue; }
     let resultObservation: any = null;
     try { const observed = JSON.parse(match.raw_json || '{}').resultObservation;
       if (['football_data_csv','official_club_report','football_data_org'].includes(observed?.source)) resultObservation = observed;

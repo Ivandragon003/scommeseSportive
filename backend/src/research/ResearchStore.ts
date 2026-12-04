@@ -227,6 +227,15 @@ export class ResearchStore {
 
   async listBets(options: { portfolioId?: string; status?: string } = {}): Promise<any[]> {
     await this.ensureGuards();
+    return this.readBets(options);
+  }
+
+  /** Diagnostics use the settlement rows without initializing write guards. */
+  async listPendingSettlementBets(): Promise<any[]> {
+    return this.readBets({ status: 'PENDING' });
+  }
+
+  private async readBets(options: { portfolioId?: string; status?: string }): Promise<any[]> {
     const filters = []; const args: any[] = [];
     if (options.portfolioId) { filters.push('b.portfolio_id=?'); args.push(options.portfolioId); }
     if (options.status === 'PENDING') filters.push('s.bet_id IS NULL');

@@ -4,6 +4,7 @@ import type { ApiResponse } from './api';
 export const PREDICTION_JOB_HTTP_TIMEOUT_MS = 15_000;
 export const PREDICTION_JOB_MAX_WAIT_MS = 10 * 60 * 1000;
 export const PREDICTION_JOB_POLL_INTERVAL_MS = 2_000;
+const MAX_CONSECUTIVE_STATUS_ERRORS = 3;
 
 interface JobTransport {
   post<T>(url: string, body: unknown, config: AxiosRequestConfig): Promise<{ data: T }>;
@@ -82,7 +83,8 @@ export async function runPredictionJob<T>(
   } catch (error) {
     if (signal?.aborted) throw aborted();
     if (object(error) && error.response?.status === 409) {
-      throw new Error('Un’altra analisi è già in corso. Riprova tra poco.');
+      const message = error.response.data?.error;
+      throw new Error(typeof message === 'string' && message.trim() ? message : 'Un’altra analisi è già in corso. Riprova tra poco.');
     }
     throw error;
   }
@@ -90,6 +92,7 @@ export async function runPredictionJob<T>(
   const started = parseJob(accepted);
   if (started.status !== 'RUNNING') throw unavailable();
   const url = `/predict/jobs/${encodeURIComponent(started.id)}`;
+  let consecutiveErrors = 0;
 
   while (true) {
     checkWait(deadline, signal);
@@ -100,10 +103,14 @@ export async function runPredictionJob<T>(
       checkWait(deadline, signal);
       if (object(error) && error.response?.status === 404) throw expired();
       if (!temporaryReadError(error)) throw error;
+      if (++consecutiveErrors >= MAX_CONSECUTIVE_STATUS_ERRORS) {
+        throw new Error('Il servizio di analisi non risponde. Riprova tra poco.');
+      }
       await wait(Math.min(PREDICTION_JOB_POLL_INTERVAL_MS, deadline - Date.now()), signal);
       continue;
     }
     checkWait(deadline, signal);
+    consecutiveErrors = 0;
     const job = parseJob(payload, started.id);
     if (job.status === 'RUNNING') {
       await wait(Math.min(PREDICTION_JOB_POLL_INTERVAL_MS, deadline - Date.now()), signal);

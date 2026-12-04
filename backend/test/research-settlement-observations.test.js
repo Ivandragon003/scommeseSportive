@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { settleResearchBets } = require('../dist/research/ResearchRuntime');
+const { inspectPendingResearchSettlements, settleResearchBets } = require('../dist/research/ResearchRuntime');
 
 const baseQuote = { selection: 'awayWin', market: '1x2', side: 'away', odds: 2,
   bookmaker: 'Test Bookmaker', source: 'odds_api', capturedAt: '2026-01-01T10:00:00Z', updatedAt: '2026-01-01T10:00:00Z' };
@@ -110,4 +110,66 @@ test('a past changed kickoff without explicit live or completed status preserves
   assert.equal(result.status, 'upcoming');
   assert.equal(result.kickoffAt, shifted);
   assert.deepEqual(updates, [['fixture', shifted]]);
+});
+
+
+test('pending research diagnostics report blockers without settling or revealing frozen quote evidence', async () => {
+  const match = { home_goals: '0', away_goals: 1, date: '2026-01-01T12:00:00Z', home_team_name: 'Home', away_team_name: 'Away',
+    home_yellow_cards: 2, away_yellow_cards: 1, home_red_cards: 0, away_red_cards: null };
+  const makeBet = (id, matchId, quote, family = 'A') => ({
+    id, matchId, family, executionDecisionId: 'execution', snapshot: { quote, matchLabel: 'Frozen home - Frozen away' },
+  });
+  const statQuote = { ...baseQuote, selection: 'cards_total_over_3.5', market: 'cards_total', side: 'over', line: 3.5 };
+  const rows = [
+    makeBet('missing-fixture', 'absent', baseQuote), makeBet('missing-score', 'ongoing', baseQuote),
+    makeBet('missing-quote', 'finished'), makeBet('bad-quote', 'finished', { ...baseQuote, updatedAt: undefined }),
+    makeBet('missing-statistics', 'finished', statQuote), makeBet('unsupported-C-statistics', 'finished', statQuote, 'C'),
+    makeBet('valid-result', 'finished', baseQuote),
+    makeBet('valid-statistics', 'with-statistics', statQuote),
+  ];
+  const byFixture = new Map([
+    ['ongoing', { ...match, home_goals: null, away_goals: 'n/a' }],
+    ['finished', match],
+    ['with-statistics', { ...match, away_red_cards: 0 }],
+  ]);
+  let reads = 0;
+  const db = { getMatchById: async id => { reads++; return byFixture.get(id) ?? null; }, research: {
+    listPendingSettlementBets: async () => rows,
+    settleBet: async () => assert.fail('diagnostics must not write'),
+  } };
+  const result = await inspectPendingResearchSettlements(db);
+  assert.deepEqual([result.checked, result.ready, result.unresolved, reads], [8, 2, 6, 4]);
+  assert.deepEqual(result.pendingDetails.map(row => [row.betId, row.reason, row.missingFields ?? []]), [
+    ['missing-fixture', 'match_not_found', []],
+    ['missing-score', 'final_score_missing_or_invalid', ['home_goals', 'away_goals']],
+    ['missing-quote', 'quote_missing', []],
+    ['bad-quote', 'quote_unsupported', []],
+    ['missing-statistics', 'match_statistics_missing_or_invalid', ['away_red_cards']],
+    ['unsupported-C-statistics', 'quote_unsupported', []],
+    ['valid-result', 'ready_for_settlement', []],
+    ['valid-statistics', 'ready_for_settlement', []],
+  ]);
+  assert.equal(result.pendingDetails[0].matchLabel, 'Frozen home - Frozen away');
+  assert.equal(result.pendingDetails.at(-1).matchLabel, 'Home - Away');
+  assert.equal(result.pendingDetails.at(-1).kickoffAt, match.date);
+  assert.equal(result.pendingDetails.at(-1).selection, statQuote.selection);
+  assert.ok(!JSON.stringify(result).includes('Test Bookmaker'));
+});
+
+test('pending settlement storage read does not install guards or write', async () => {
+  const { ResearchStore } = require('../dist/research/ResearchStore');
+  const sql = [];
+  const client = {
+    protocol: 'file',
+    execute: async statement => {
+      const query = typeof statement === 'string' ? statement : statement.sql;
+      sql.push(query);
+      assert.match(query, /^\s*(?:SELECT|PRAGMA table_info)\b/i);
+      return { rows: [] };
+    },
+    executeMultiple: async () => assert.fail('diagnosis must not install guards'),
+  };
+  const store = new ResearchStore(client);
+  assert.deepEqual(await store.listPendingSettlementBets(), []);
+  assert.ok(sql.some(query => /FROM research_bets.+?s\.bet_id IS NULL/s.test(query)));
 });

@@ -25,6 +25,9 @@ export interface FetchPredictionWithOddsResult {
 }
 
 const getOddsErrorMessage = (error: any): string => {
+  if (['ECONNABORTED', 'ETIMEDOUT'].includes(String(error?.code ?? ''))) {
+    return 'Lettura delle quote salvate troppo lenta. Analisi sportiva senza quote.';
+  }
   const status = Number(error?.response?.status ?? 0);
   if (status === 502 || /status code 502/i.test(String(error?.message ?? error?.response?.data?.error ?? ''))) {
     return '502 = backend/proxy non ha risposto. Controlla logs backend.';
@@ -65,8 +68,8 @@ export function useOddsForMatch() {
     const homeName = resolveTeamName(teamNameIndex, homeId, match.home_team_name);
     const awayName = resolveTeamName(teamNameIndex, awayId, match.away_team_name);
 
-    // Fetch odds first. Starting a base prediction in parallel used to make the
-    // UI issue a second full model run whenever real odds arrived.
+    // Allow a short cache-only lookup so one model run can use an existing real
+    // snapshot. An unavailable snapshot is not a dependency of the model.
     const oddsResult = await getOddsForMatch({
       matchId: resolvedMatchId,
       competition: competition || 'Serie A',

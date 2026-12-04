@@ -88,6 +88,21 @@ test('a lost job after a restart stops polling and never silently restarts A', a
   expect(api.post).toHaveBeenCalledTimes(1); expect(api.get).toHaveBeenCalledTimes(1);
 });
 
+test('repeated status transport errors stop polling, without submitting A again', async () => {
+  const api = fixture();
+  api.get.mockRejectedValue({ response: { status: 504 } });
+  const result = runPredictionJob(api, request).catch(error => error);
+  await flush();
+  for (let i = 0; i < 2; i++) {
+    jest.advanceTimersByTime(PREDICTION_JOB_POLL_INTERVAL_MS);
+    await flush();
+  }
+  expect((await result).message).toContain('non risponde');
+  expect(api.get).toHaveBeenCalledTimes(3);
+  expect(api.post).toHaveBeenCalledTimes(1);
+  expect(jest.getTimerCount()).toBe(0);
+});
+
 test('a failed calculation with original HTTP503 is terminal, unlike a temporary GET503', async () => {
   const api = fixture(), original = { success: false, error: 'Original model error' };
   api.get.mockResolvedValueOnce(envelope('FAILED', { response: original, responseStatus: 503 }));

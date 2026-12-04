@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect } from 'react';
 import { AppSelect } from '../common/AppSelect';
 import { ArrowLeft } from 'lucide-react';
 import MatchModelAdvice from './MatchModelAdvice';
@@ -810,49 +810,24 @@ const S = `
 const PredictionWorkbenchView: React.FC<PredictionWorkbenchViewProps> = ({ vm }) => {
   const { matchSelection: selection, predictionAnalysis: analysis, modelAdvice } = vm;
   const { clearAnalysisState, handleAnalyze } = analysis;
-  const { competition, season, matchMode, upcomingLoading, activeMatchRow, comps, groupedMatches: grouped } = selection;
-  const [detailView, setDetailView] = useState<'sporting' | 'bets'>('sporting');
-  const [selectedDayKey, setSelectedDayKey] = useState<string | null>(() => new URLSearchParams(window.location.search).get('day'));
+  const { competition, season, matchMode, upcomingLoading, activeMatchRow, comps, groupedMatches: grouped,
+    routeMatchId, routeDay, detailView, patchUrl, openMatch, closeMatch, activeMatchId, visibleListLoaded } = selection;
   const today = dateToDayKey(new Date(Date.now()).toISOString());
-  const selectedDay = selectedDayKey === 'all' ? 'all'
-    : grouped.some(group => group.key === selectedDayKey) ? selectedDayKey
+  const selectedDay = routeDay === 'all' ? 'all'
+    : grouped.some(group => group.key === routeDay) ? routeDay
       : grouped.find(group => group.key === today)?.key ?? grouped[0]?.key ?? null;
   const railGroups = grouped.slice(0, 7);
   const extraDay = grouped.find(group => group.key === selectedDay && !railGroups.some(item => item.key === group.key));
   if (extraDay) railGroups.push(extraDay);
-  const filterKey = `${competition}|${season}|${matchMode}`;
-  const previousFilter = useRef(filterKey);
   useEffect(() => {
-    if (previousFilter.current !== filterKey) { setSelectedDayKey(null); clearAnalysisState(); }
-    previousFilter.current = filterKey;
-  }, [filterKey, clearAnalysisState]);
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (selectedDay) params.set('day', selectedDay); else params.delete('day');
-    window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params.toString()}`);
-  }, [selectedDay, filterKey]);
-  useEffect(() => {
-    const restore = () => {
-      const id = new URLSearchParams(window.location.search).get('match');
-      if (!id) { clearAnalysisState(); return; }
-      const match = grouped.flatMap(group => group.matches).find((row: any) => String(row.match_id) === id);
-      if (match && String(activeMatchRow?.match_id ?? '') !== id) void handleAnalyze(match);
-    };
-    restore(); window.addEventListener('popstate', restore);
-    return () => window.removeEventListener('popstate', restore);
-  }, [grouped, activeMatchRow?.match_id, clearAnalysisState, handleAnalyze]);
-  const open = (match: any) => {
-    setDetailView('sporting');
-    const params = new URLSearchParams(window.location.search); params.set('match', String(match.match_id));
-    window.history.pushState({ predictionDetail: String(match.match_id) }, '', `${window.location.pathname}?${params.toString()}`);
-    void handleAnalyze(match);
-  };
-  const back = () => {
-    const params = new URLSearchParams(window.location.search); params.delete('match');
-    window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params.toString()}`);
-    clearAnalysisState();
-  };
-  const matchId = String(activeMatchRow?.match_id ?? analysis.loadingMatchId ?? '');
+    if (routeMatchId && activeMatchRow && activeMatchId !== routeMatchId) {
+      void handleAnalyze(activeMatchRow);
+    } else if (activeMatchId && (!routeMatchId || (!activeMatchRow && activeMatchId !== routeMatchId))) {
+      clearAnalysisState();
+    }
+  }, [routeMatchId, activeMatchRow, activeMatchId, clearAnalysisState, handleAnalyze]);
+  const matchId = routeMatchId ?? '';
+  const listLoading = upcomingLoading || !visibleListLoaded;
   useEffect(() => {
     if (!matchId) return;
     // Opening a card must not inherit the scroll position of the fixture list.
@@ -860,6 +835,7 @@ const PredictionWorkbenchView: React.FC<PredictionWorkbenchViewProps> = ({ vm })
     document.querySelector('.main-content')?.scrollTo({ top: 0, behavior: 'auto' });
   }, [matchId]);
   const pred = String(analysis.pred?.matchId ?? '') === matchId ? analysis.pred : null;
+  const sportingPred = String(analysis.sportingPred?.matchId ?? '') === matchId ? analysis.sportingPred : null;
   const choice = pred ? vm.finalRecommendedChoice : null;
   const automatic = pred?.automaticRecommendation;
   const walletRows = vm.userBudget.walletBets.filter(bet => bet.matchId === matchId);
@@ -905,20 +881,20 @@ const PredictionWorkbenchView: React.FC<PredictionWorkbenchViewProps> = ({ vm })
   return <><style>{S}</style><div className="pr">
     {!matchId ? <section className="pr-schedule" aria-label="Filtri e partite">
       <header className="pr-schedule__heading"><div><h1>Partite</h1><p>Apri una partita per consultare i grafici sportivi e le migliori giocate A e C.</p></div>
-        <button type="button" className="fp-btn fp-btn-ghost fp-btn-sm" disabled={upcomingLoading} onClick={() => void selection.refreshVisibleMatches(true)}>Aggiorna calendario</button></header>
+        <button type="button" className="fp-btn fp-btn-ghost fp-btn-sm" disabled={listLoading} onClick={() => void selection.refreshVisibleMatches(true)}>Aggiorna calendario</button></header>
       <div className="pr-schedule__controls"><div className="pr-filter"><label htmlFor="pr-competition-filter">Campionato</label>
-        <AppSelect id="pr-competition-filter" aria-label="Campionato" value={competition} onChange={value => { setSelectedDayKey(null); selection.setCompetition(value); }} options={[{value:'',label:'Tutti i campionati'}, ...comps.map(item => ({value:item,label:item}))]} /></div>
-        <div className="pr-filter pr-filter--season"><label htmlFor="pr-season-filter">Stagione</label><input id="pr-season-filter" value={season} onChange={event => { setSelectedDayKey(null); selection.setSeason(event.target.value); }} placeholder={currentSeason()} /></div></div>
-      <div className="pr-schedule__tabs" role="tablist" aria-label="Tipo partite">{([['upcoming', 'In programma'], ['recent', 'Concluse']] as const).map(([mode, label]) => <button key={mode} type="button" role="tab" aria-selected={matchMode === mode} className={`pr-mode-tab${matchMode === mode ? ' active' : ''}`} onClick={() => { setSelectedDayKey(null); selection.setMatchMode(mode); }}>{label}</button>)}</div>
+        <AppSelect id="pr-competition-filter" aria-label="Campionato" value={competition} onChange={selection.setCompetition} options={[{value:'',label:'Tutti i campionati'}, ...comps.map(item => ({value:item,label:item}))]} /></div>
+        <div className="pr-filter pr-filter--season"><label htmlFor="pr-season-filter">Stagione</label><input id="pr-season-filter" value={season} onChange={event => selection.setSeason(event.target.value)} placeholder={currentSeason()} /></div></div>
+      <div className="pr-schedule__tabs" role="tablist" aria-label="Tipo partite">{([['upcoming', 'In programma'], ['recent', 'Concluse']] as const).map(([mode, label]) => <button key={mode} type="button" role="tab" aria-selected={matchMode === mode} className={`pr-mode-tab${matchMode === mode ? ' active' : ''}`} onClick={() => selection.setMatchMode(mode)}>{label}</button>)}</div>
       {selection.autoSyncMsg && <p role="status" className="pr-status-line">{selection.autoSyncMsg}</p>}
-      {!upcomingLoading && grouped.length > 0 && <div className="pr-date-rail" role="toolbar" aria-label="Filtra partite per data">
-        <button type="button" className={`pr-date-rail__item${selectedDay === 'all' ? ' active' : ''}`} aria-pressed={selectedDay === 'all'} onClick={() => setSelectedDayKey('all')}>Tutte</button>
-        {railGroups.map(group => <button type="button" key={group.key} className={`pr-date-rail__item${selectedDay === group.key ? ' active' : ''}`} aria-pressed={selectedDay === group.key} aria-label={`${group.label}, ${group.matches.length} match`} onClick={() => setSelectedDayKey(group.key)}><span>{group.label.split(' ')[0].slice(0, 3)}</span><strong>{group.label.split(' ').slice(1).join(' ')}</strong></button>)}</div>}
-      <section className="pr-match-list" aria-label={matchMode === 'recent' ? 'Partite concluse' : 'Partite in programma'} aria-busy={upcomingLoading}>
-        {upcomingLoading ? <p role="status">Caricamento partite…</p> : grouped.length === 0 ? <div className="pr-list-state"><strong>Nessuna partita trovata</strong><p>Modifica campionato o stagione.</p></div> : (selectedDay === 'all' ? grouped : grouped.filter(group => group.key === selectedDay)).map(group => <section className="pr-day-group" key={group.key}><div className="pr-day-heading">{group.label}</div>{group.matches.map((match: any) => {
+      {!listLoading && grouped.length > 0 && <div className="pr-date-rail" role="toolbar" aria-label="Filtra partite per data">
+        <button type="button" className={`pr-date-rail__item${selectedDay === 'all' ? ' active' : ''}`} aria-pressed={selectedDay === 'all'} onClick={() => patchUrl({ day: 'all' }, { replace: true })}>Tutte</button>
+        {railGroups.map(group => <button type="button" key={group.key} className={`pr-date-rail__item${selectedDay === group.key ? ' active' : ''}`} aria-pressed={selectedDay === group.key} aria-label={`${group.label}, ${group.matches.length} match`} onClick={() => patchUrl({ day: group.key }, { replace: true })}><span>{group.label.split(' ')[0].slice(0, 3)}</span><strong>{group.label.split(' ').slice(1).join(' ')}</strong></button>)}</div>}
+      <section className="pr-match-list" aria-label={matchMode === 'recent' ? 'Partite concluse' : 'Partite in programma'} aria-busy={listLoading}>
+        {listLoading ? <p role="status">Caricamento partite…</p> : grouped.length === 0 ? <div className="pr-list-state"><strong>Nessuna partita trovata</strong><p>Modifica campionato o stagione.</p></div> : (selectedDay === 'all' ? grouped : grouped.filter(group => group.key === selectedDay)).map(group => <section className="pr-day-group" key={group.key}><div className="pr-day-heading">{group.label}</div>{group.matches.map((match: any) => {
           const played = match.home_goals != null && match.away_goals != null;
           const pending = !played && Date.parse(match.date) <= Date.now();
-          return <button type="button" key={match.match_id} className="pr-match-list-row" aria-label={`${match.home_team_name ?? match.home_team_id} vs ${match.away_team_name ?? match.away_team_id}, ${formatKickoff(match.date)}. Vedi analisi`} onClick={() => open(match)}>
+          return <button type="button" key={match.match_id} className="pr-match-list-row" aria-label={`${match.home_team_name ?? match.home_team_id} vs ${match.away_team_name ?? match.away_team_id}, ${formatKickoff(match.date)}. Vedi analisi`} onClick={() => openMatch(match)}>
             <span className="pr-match-list__time">{formatKickoff(match.date).split(',')[1]?.trim() ?? '—'}</span>
             <span className="pr-match-list__teams"><span className="pr-match-list__team">{match.home_team_name ?? match.home_team_id}{played && <b>{match.home_goals}</b>}</span><span className="pr-match-list__versus">vs</span><span className="pr-match-list__team">{match.away_team_name ?? match.away_team_id}{played && <b>{match.away_goals}</b>}</span></span>
             <span className="pr-match-list__meta">{match.competition ?? competition}</span><span className="pr-match-list__action">Apri partita</span><span className="pr-match-list__pick"><strong>{played ? 'Conclusa' : pending ? 'Risultato in attesa' : 'In programma'}</strong></span>
@@ -926,16 +902,19 @@ const PredictionWorkbenchView: React.FC<PredictionWorkbenchViewProps> = ({ vm })
         })}</section>)}
       </section>
     </section> : <>
-      <div className="pr-detail-nav"><button type="button" className="pr-back-button" onClick={back}><ArrowLeft size={18} aria-hidden="true" />Tutte le partite</button></div>
-      <div className="pr-right"><MatchupHeader match={activeMatchRow} prediction={pred} teams={selection.teams}
+      <div className="pr-detail-nav"><button type="button" className="pr-back-button" onClick={closeMatch}><ArrowLeft size={18} aria-hidden="true" />Tutte le partite</button></div>
+      {!activeMatchRow ? <section className="pr-card" aria-label="Dettaglio partita"><div className="pr-card-body">
+        {listLoading ? <p role="status">Caricamento dettaglio partita…</p>
+          : <p role="alert">Partita non trovata nei dati disponibili. Torna all’elenco per scegliere un’altra partita.</p>}
+      </div></section> : <div className="pr-right"><MatchupHeader match={activeMatchRow} prediction={sportingPred ?? pred} teams={selection.teams}
         meta={`${activeMatchRow?.competition ?? competition} · ${formatKickoff(activeMatchRow?.date)}${actualScore ? ` · Risultato finale ${actualScore}` : started ? ' · Risultato in attesa' : ''}`}
         onRefresh={vm.handleRefresh} loading={analysis.loading} />
         <div className="pr-detail-tabs" role="tablist" aria-label="Contenuto della partita">
-          <button type="button" role="tab" aria-selected={detailView === 'sporting'} onClick={() => setDetailView('sporting')}>Analisi sportiva</button>
-          <button type="button" role="tab" aria-selected={detailView === 'bets'} onClick={() => setDetailView('bets')}>Giocate A e C</button>
+          <button type="button" role="tab" aria-selected={detailView === 'sporting'} onClick={() => patchUrl({ detail: null }, { replace: true })}>Analisi sportiva</button>
+          <button type="button" role="tab" aria-selected={detailView === 'bets'} onClick={() => patchUrl({ detail: 'bets' }, { replace: true })}>Giocate A e C</button>
         </div>
-        {detailView === 'sporting' ? <SportingAnalysis error={analysis.analysisError} onRetry={!started && !completed ? vm.handleRefresh : undefined} prediction={pred} teams={selection.teams} match={activeMatchRow} loading={analysis.loading} /> : <section aria-label="Migliori giocate per modello"><p>Le migliori selezioni A e C vengono verificate con quote reali. Se mancano, i grafici restano disponibili ma la giocata non è verificabile.</p>
-        {!started && !completed && activeMatchRow && <MatchQuoteRequest key={matchId} match={activeMatchRow} onLoaded={vm.handleRefresh} ready={!analysis.loading} hasQuotes={Object.keys(analysis.odds).length > 0 && Date.now() - Date.parse(pred?.oddsCapturedAt ?? '') <= 5 * 60_000} />}
+        {detailView === 'sporting' ? <SportingAnalysis error={analysis.analysisError} onRetry={!started && !completed ? vm.handleRefresh : undefined} prediction={sportingPred} teams={selection.teams} match={activeMatchRow} loading={analysis.loading} /> : <section aria-label="Migliori giocate per modello"><p>Le migliori selezioni A e C vengono verificate con quote reali. Se mancano, i grafici restano disponibili ma la giocata non è verificabile.</p>
+        {!started && !completed && activeMatchRow && <MatchQuoteRequest key={matchId} match={activeMatchRow} onLoaded={vm.handleRefresh} ready={activeMatchId === matchId && !analysis.loading} hasQuotes={Object.keys(analysis.odds).length > 0 && Date.now() - Date.parse(pred?.oddsCapturedAt ?? '') <= 5 * 60_000} />}
         <section aria-label="Giocate della partita"><h2>Giocate registrate in euro</h2>{vm.userBudget.loading ? <p role="status">Caricamento giocate…</p> : vm.userBudget.error ? <p role="alert">{vm.userBudget.error}</p> : <WalletBetTable rows={walletRows} model="all" emptyText="Nessuna puntata registrata per questa partita." />}</section>
         <MatchModelAdvice matchId={matchId} fallbackA={aAdvice} coordinator={modelAdvice} registeredFamilies={registeredFamilies} kickoffAt={activeMatchRow?.date} finished={completed} renderActions={renderActions} />
         {vm.manualArchiveOpportunities.length > 0 && <section className="opportunity-alternatives" aria-label="Altre opportunità modello A">
@@ -953,7 +932,7 @@ const PredictionWorkbenchView: React.FC<PredictionWorkbenchViewProps> = ({ vm })
           <table><caption className="sr-only">Statistiche osservate della partita</caption><thead><tr><th>Statistica</th><th>Casa</th><th>Ospite</th></tr></thead><tbody>{actualStats.map(([label, home, away]) => <tr key={label}><th>{label}</th><td>{activeMatchRow?.[home] ?? 'Non disponibile'}</td><td>{activeMatchRow?.[away] ?? 'Non disponibile'}</td></tr>)}</tbody></table><p>I valori non disponibili non sono ancora stati rilevati dal provider. Le stime di falli e cartellini sono nell’analisi sportiva.</p>
           {completed && !pred && <button type="button" className="fp-btn fp-btn-ghost fp-btn-sm" disabled={analysis.loading} onClick={() => void handleAnalyze(activeMatchRow, { replay: true })}>Apri replay retrospettivo A</button>}
         </div></details>
-      </div>
+      </div>}
     </>}
   </div></>;
 };

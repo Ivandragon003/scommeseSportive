@@ -50,3 +50,30 @@ test('failed sporting requests expose the real failure and a retry clears it', a
   await act(async()=>{await result.current.handleAnalyze(matchA);});
   expect(result.current.analysisError).toBeNull();expect(result.current.pred.matchId).toBe('a');
 });
+
+test('a same-fixture refresh keeps charts without exposing the old actionable result; a new fixture clears charts', async () => {
+  let rejectRefresh!: (reason: Error) => void;
+  const pendingRefresh = new Promise((_resolve, reject) => { rejectRefresh = reject; });
+  const fetchPredictionWithOdds = jest.fn().mockResolvedValueOnce(resultFor('a')).mockReturnValueOnce(pendingRefresh)
+    .mockReturnValueOnce(new Promise(() => {}));
+  mockedOdds.mockReturnValue({ fetchPredictionWithOdds });
+  const params = { budget: null, competition: 'Serie A', matchMode: 'upcoming' as const, teams: [],
+    setActiveMatchId: jest.fn(), setTab: jest.fn() };
+  const { result } = renderHook(() => usePredictionAnalysis(params));
+  await act(async () => { await result.current.handleAnalyze(matchA); });
+
+  act(() => result.current.handleRefresh(matchA));
+  expect(result.current.loading).toBe(true);
+  expect(result.current.pred).toBeNull();
+  expect(result.current.odds).toEqual({});
+  expect(result.current.sportingPred.matchId).toBe('a');
+
+  await act(async () => { rejectRefresh(new Error('timeout')); });
+  expect(result.current.loading).toBe(false);
+  expect(result.current.sportingPred.matchId).toBe('a');
+  expect(result.current.analysisError).toBe('timeout');
+
+  act(() => { void result.current.handleAnalyze(matchB); });
+  expect(result.current.sportingPred).toBeNull();
+  expect(result.current.loadingMatchId).toBe('b');
+});

@@ -116,6 +116,37 @@ const postMatchOdds = async (baseUrl, body) => {
   };
 };
 
+test('a stalled saved-quote read returns a cache miss without contacting the provider', async (t) => {
+  const snapshots = [];
+  let releaseRead, reads = 0, providerCalls = 0;
+  const pending = new Promise((resolve) => { releaseRead = resolve; });
+  const server = await startRouter({
+    snapshots,
+    coordinator: {
+      getMatchOdds: async () => { providerCalls++; throw new Error('unexpected provider call'); },
+      getCompetitionOdds: async () => { providerCalls++; throw new Error('unexpected provider call'); },
+    },
+    dbOverrides: {
+      getLatestRealOddsSnapshotForMatch: () => { reads++; return pending; },
+    },
+  });
+  t.after(() => { releaseRead(null); return server.close(); });
+  const response = await fetch(`${server.baseUrl}/scraper/odds/match`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ matchId: 'stalled-cache-only', competition: 'Serie A', homeTeam: 'Inter',
+      awayTeam: 'Milan', cacheOnly: true }),
+    signal: AbortSignal.timeout(8_000),
+  });
+  const payload = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(payload.data.found, false);
+  assert.equal(payload.data.cacheOnly, true);
+  assert.match(payload.data.message, /senza quote/);
+  assert.equal(reads, 1);
+  assert.equal(providerCalls, 0);
+  assert.deepEqual(snapshots, []);
+});
+
 for (const providerStatus of ['unhealthy', 'disabled', 'degraded']) {
   test(`bulk odds reports ${providerStatus} without confusing provider failure with an empty calendar`, async () => {
     const snapshots = [];

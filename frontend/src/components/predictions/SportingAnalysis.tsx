@@ -29,6 +29,11 @@ export default function SportingAnalysis({ prediction, loading, error, onRetry }
     ['Entrambe segnano', gp.btts],
   ];
   return <div className="pr-sporting-analysis">
+    {loading && <p role="status">Aggiornamento in corso. I grafici mostrano l’ultima analisi disponibile.</p>}
+    {!loading && error && <div>
+      <p role="alert">Aggiornamento non riuscito: {error} I grafici mostrano l’ultima analisi disponibile.</p>
+      {onRetry && <button type="button" className="fp-btn fp-btn-ghost" onClick={onRetry}>Riprova analisi sportiva</button>}
+    </div>}
     <section className="pr-card" aria-label="Grafici gol"><header className="pr-card-head"><h2>Gol e risultato</h2></header>
       <div className="pr-card-body"><p>Probabilità sportive del modello, indipendenti dalla disponibilità delle quote.</p>
         <div className="pr-g2"><div>{probabilityRows.map(([label, value]) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1

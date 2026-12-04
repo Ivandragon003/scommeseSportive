@@ -79,6 +79,19 @@ describe('backtesting API timeout', () => {
     expect(controller.signal.aborted).toBe(true);
   });
 
+  test('the short saved-quote read does not shorten a requested live quote call', async () => {
+    const { getOddsForMatch, CACHE_ONLY_MATCH_ODDS_TIMEOUT_MS } = await import('./api');
+    mockPost.mockResolvedValue({ data: { success: true } });
+    const fixture = { competition: 'Serie A', homeTeam: 'Home', awayTeam: 'Away' };
+    await getOddsForMatch({ ...fixture, cacheOnly: true });
+    await getOddsForMatch({ ...fixture, cacheOnly: false, requestNetwork: true });
+    expect(CACHE_ONLY_MATCH_ODDS_TIMEOUT_MS).toBeLessThan(5_000);
+    expect(mockPost).toHaveBeenNthCalledWith(1, '/scraper/odds/match', expect.objectContaining({ cacheOnly: true }),
+      { timeout: CACHE_ONLY_MATCH_ODDS_TIMEOUT_MS });
+    expect(mockPost).toHaveBeenNthCalledWith(2, '/scraper/odds/match', expect.objectContaining({ requestNetwork: true }),
+      { timeout: 240_000 });
+  });
+
   test('leggere lo stato non avvia manutenzione e il pulsante risultati chiama soltanto il percorso dedicato', async () => {
     const { getOperationalStatus, refreshMatchResults } = await import('./api');
     mockGet.mockResolvedValue({ data: { success: true, data: { nightly: { state: 'SUCCESS' } } } });
