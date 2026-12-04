@@ -421,6 +421,8 @@ export function researchFixtureProjection(request: PredictionRequest, options: P
 }
 
 export interface PredictionExecutionOptions {
+  /** Read-only display of the same upstream sporting probabilities, without market analysis. */
+  sportingViewOnly?: boolean;
   /** Skip only the optional prospective recorder, without changing inference. */
   suppressProspective?: boolean;
   /** Attribution only; does not change the prediction. Unspecified calls are internal. */
@@ -2363,7 +2365,7 @@ export class PredictionService {
       homeRecentMatchesCount: request.homeRecentMatchesCount ?? homeSchedule?.matchesInLast14Days ?? undefined,
       awayRecentMatchesCount: request.awayRecentMatchesCount ?? awaySchedule?.matchesInLast14Days ?? undefined,
     };
-    await this.applyAdaptiveTuning(derivedRequest.competition ?? homeTeam?.competition ?? awayTeam?.competition ?? undefined);
+    if (!options.sportingViewOnly) await this.applyAdaptiveTuning(derivedRequest.competition ?? homeTeam?.competition ?? awayTeam?.competition ?? undefined);
 
     const context = this.contextBuilder.build({
       request: derivedRequest,
@@ -2464,7 +2466,7 @@ export class PredictionService {
       }
     }
 
-    const prospectiveInputs = modelAProspectiveEnabled() ? new ModelAInputCapture() : null;
+    const prospectiveInputs = !options.sportingViewOnly && modelAProspectiveEnabled() ? new ModelAInputCapture() : null;
     const dcModelSource = prospectiveInputs ? this.modelParameterSources.get(model) ?? modelAParameterSourceMetadata('not_observed') : null;
     prospectiveInputs?.observeSources('contextual', { fixture: matchRow, homeTeam, awayTeam, referee,
       homePlayers, awayPlayers, lineupStatusRows, homeHistoricalCoverage, awayHistoricalCoverage,
@@ -2526,6 +2528,26 @@ export class PredictionService {
     probs.fouls.overUnder = {};
     if (probs.corners) probs.corners.overUnder = {};
     probs.flatProbabilities = this.dropUnavailableUnderstatMarkets(probs.flatProbabilities);
+
+    // The charts already use these sporting forecasts; calibration below is for market analysis.
+    if (options.sportingViewOnly) {
+      return {
+        algorithmVersion: ALGORITHM_VERSION,
+        rankingVersion: RANKING_VERSION,
+        backtestEngineVersion: BACKTEST_ENGINE_VERSION,
+        matchId: request.matchId || uuidv4(),
+        competition: ensembleCompetition,
+        homeTeam: homeTeam?.name || 'Home',
+        awayTeam: awayTeam?.name || 'Away',
+        probabilities: probs,
+        valueOpportunities: [],
+        modelConfidence: context.richnessScore,
+        richnessScore: Number(context.richnessScore ?? 0),
+        historicalCoverage: context.historicalCoverage,
+        lineupXgAdjustments,
+        computedAt: operationalTime,
+      };
+    }
 
     // Allinea le chiavi delle quote. Le player props vengono valutate solo se esiste
     // una quota bookmaker corrispondente e il matching giocatore e non ambiguo.

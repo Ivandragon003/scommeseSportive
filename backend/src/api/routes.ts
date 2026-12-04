@@ -1523,6 +1523,46 @@ router.post('/scraper/football-data', async (req: Request, res: Response) => {
 });
 
 // ====== PREDICT ======
+// Sporting charts do not need odds, calibration, recommendation lookups, or audit writes.
+// Share an outstanding read for the same fixture and limit distinct reads during a DB outage.
+const sportingReads = new Map<string, Promise<any>>();
+const MAX_SPORTING_READS = 4;
+router.get('/predict/sporting/:matchId', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const matchId = String(req.params.matchId ?? '').trim();
+  if (!matchId || matchId.length > 200) return res.status(400).json({ success: false, error: 'Partita non valida.' });
+  let pending = sportingReads.get(matchId);
+  if (!pending) {
+    if (sportingReads.size >= MAX_SPORTING_READS) return res.status(503).json({ success: false, error: 'Il servizio dati è occupato. Riprova tra poco.' });
+    pending = (async () => {
+      const match = await db.getMatchById(matchId);
+      if (!match) return { status: 404, error: 'Partita non trovata.' };
+      const kickoff = Date.parse(String(match.date));
+      if (!Number.isFinite(kickoff)) return { status: 422, error: 'Orario della partita non disponibile.' };
+      if (kickoff <= Date.now() || (match.home_goals != null && match.away_goals != null)) {
+        return { status: 409, error: 'La partita è già iniziata. Consulta le statistiche osservate.' };
+      }
+      if (!match.home_team_id || !match.away_team_id) return { status: 422, error: 'Dati delle squadre non disponibili.' };
+      const forecast = await svc.predict({ matchId, competition: match.competition, season: match.season,
+        homeTeamId: String(match.home_team_id), awayTeamId: String(match.away_team_id) }, { sportingViewOnly: true });
+      if (kickoff <= Date.now()) return { status: 409, error: 'La partita è già iniziata. Consulta le statistiche osservate.' };
+      const p = formatPrediction(forecast);
+      return { status: 200, data: { matchId: p.matchId, homeTeam: p.homeTeam, awayTeam: p.awayTeam,
+        lambdaHome: p.lambdaHome, lambdaAway: p.lambdaAway, goalProbabilities: p.goalProbabilities,
+        shotsPrediction: p.shotsPrediction, cardsPrediction: p.cardsPrediction, foulsPrediction: p.foulsPrediction,
+        cornersPrediction: p.cornersPrediction, computedAt: p.computedAt } };
+    })().finally(() => { sportingReads.delete(matchId); });
+    sportingReads.set(matchId, pending);
+  }
+  try {
+    const result = await withTimeout(pending, 18_000, 'sporting fixture read');
+    return res.status(result.status).json(result.status === 200 ? { success: true, data: result.data } : { success: false, error: result.error });
+  } catch (error) {
+    console.warn('[SportingAnalysis] Fixture read failed:', error instanceof Error ? error.name : 'unknown');
+    return res.status(503).json({ success: false, error: 'Dati sportivi temporaneamente non disponibili. Riprova tra poco.' });
+  }
+});
+
 const runPrediction = async (body: any): Promise<any> => {
   const pred = await svc.predict(body, { prospectiveOrigin: 'direct_a' });
   const matchId = String(body?.matchId ?? '').trim();

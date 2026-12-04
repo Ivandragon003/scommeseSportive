@@ -68,8 +68,9 @@ export function usePredictionWorkbench(activeUser: string): PredictionWorkbenchV
   const toastState = useToastState();
   const confirmDialog = useConfirmDialog();
   const manuallyArchivedOpportunityKeys = useMemo(() => new Set<string>(), []);
-  const userBudget = useUserBudget(activeUser, { mode: 'automatic', family: 'A' });
   const matchSelection = useMatchSelection();
+  const showBets = !!matchSelection.routeMatchId && matchSelection.detailView === 'bets';
+  const userBudget = useUserBudget(activeUser, { mode: 'automatic', family: 'A' }, showBets);
   const modelAdvice = useMatchModelAdvice();
   const predictionAnalysis = usePredictionAnalysis({
     beforeAnalyze: modelAdvice.prepare,
@@ -97,7 +98,7 @@ export function usePredictionWorkbench(activeUser: string): PredictionWorkbenchV
       setAutoSyncMsg('Dati aggiornati. Lista partite e modelli ricaricati.');
       clearAnalysisCache();
       void refreshVisibleMatches();
-      void loadUserContext();
+      if (showBets) void loadUserContext();
     };
     const onSyncError = () => {
       setAutoSyncMsg('Aggiornamento automatico non completato. Uso ultimi dati disponibili.');
@@ -112,6 +113,7 @@ export function usePredictionWorkbench(activeUser: string): PredictionWorkbenchV
   }, [
     clearAnalysisCache,
     loadUserContext,
+    showBets,
     refreshVisibleMatches,
     setAutoSyncMsg,
   ]);

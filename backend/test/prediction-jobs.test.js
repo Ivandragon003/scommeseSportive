@@ -109,8 +109,8 @@ async function fixture(t, options = {}) {
     if (options.pendingRead) return options.pendingRead;
     return options.recorded ? [options.recorded] : [];
   } }, { get: (target, key) => key in target ? target[key] : deny(target, key) });
-  const db = new Proxy({ research, recommendations }, { get: (target, key) => key in target ? target[key] : deny(target, key) });
-  const svc = { predict: async (body) => { calls.push(structuredClone(body)); if (options.predict) return options.predict(body);
+  const db = new Proxy({ research, recommendations, getMatchById: async () => options.sportingMatch }, { get: (target, key) => key in target ? target[key] : deny(target, key) });
+  const svc = { predict: async (body, execution) => { calls.push(structuredClone(body)); if (options.predict) return options.predict(body, execution);
     return { ...structuredClone(prediction), canonicalRecommendation: { selected: { selection: 'awayWin' } } }; } };
   const jobs = new PredictionJobService(options.manualSchedule ? { schedule: (work) => scheduled.push(work) } : {});
   const app = express(); app.use(express.json());
@@ -251,4 +251,65 @@ test('a stalled optional recommendation read cannot hold back completed sporting
   assert.ok(response.body.data.goalProbabilities);
   assert.equal(response.body.data.automaticRecommendationUnavailable, true);
   assert.equal(response.body.data.canonicalRecommendation, null);
+});
+
+
+test('sporting HTTP is authenticated, uses fixture inputs, and returns charts while a full A job is stalled', async (t) => {
+  const full = deferred();
+  const sportingMatch = { match_id: 'm1', competition: 'Serie A', season: '2026', date: '2099-12-01T12:00:00Z', home_team_id: 'h', away_team_id: 'a' };
+  const f = await fixture(t, { auth: true, sportingMatch, predict: async (input, execution) => {
+    if (!execution?.sportingViewOnly) return full.promise;
+    assert.deepEqual(input, { matchId: 'm1', competition: 'Serie A', season: '2026', homeTeamId: 'h', awayTeamId: 'a' });
+    return { ...structuredClone(prediction), matchId: 'm1', canonicalRecommendation: { selected: 'must-not-leak' } };
+  } });
+  assert.equal((await f.request('/predict/sporting/m1')).status, 401);
+  const login = await f.request('/auth/login', { password: 'unit-example' });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const pending = await f.request('/predict/jobs', { matchId: 'm1' }, { cookie });
+  assert.equal(pending.status, 202);
+  const chart = await f.request('/predict/sporting/m1', undefined, { cookie });
+  assert.equal(chart.status, 200);
+  assert.equal(chart.cache, 'no-store');
+  assert.equal(chart.body.data.matchId, 'm1');
+  for (const key of ['goalProbabilities', 'shotsPrediction', 'cardsPrediction', 'foulsPrediction']) assert.ok(chart.body.data[key], key);
+  for (const key of ['valueOpportunities', 'canonicalRecommendation', 'bestValueOpportunity']) assert.equal(Object.hasOwn(chart.body.data, key), false, key);
+  assert.equal(f.reads.length, 0);
+  assert.equal((await f.request('/predict/jobs/' + pending.body.data.id, undefined, { cookie })).body.data.status, 'RUNNING');
+  full.resolve(prediction);
+});
+
+test('sporting HTTP does not recompute a live or finished match', async (t) => {
+  const f = await fixture(t, { sportingMatch: { date: '2020-12-01T12:00:00Z', home_team_id: 'h', away_team_id: 'a' } });
+  assert.equal((await f.request('/predict/sporting/m1')).status, 409);
+  assert.equal(f.calls.length, 0);
+});
+
+test('sporting view preserves the chart probabilities and skips calibration, tuning, and writes', async () => {
+  const { PredictionService } = require('../dist/services/PredictionService');
+  const { formatPrediction } = require('../dist/api/predictionPayloadFormatter');
+  const { DixonColesModel } = require('../dist/models/core/DixonColesModel');
+  const db = {
+    getLatestModelParams: async () => ({ params: new DixonColesModel().getParams() }),
+    getTeamsByIds: async ids => ids.map(team_id => ({ team_id, name: team_id, competition: 'Serie A', matches_played: 32, xg: 1.5, xga: 1.15 })),
+    getMatchById: async () => ({ date: '2099-12-01T12:00:00Z', season: '2026', competition: 'Serie A' }),
+    getTeamHistoricalCoverageBatch: async () => ({}), getTeamScheduleInsightsBatch: async () => ({}),
+    getPromotedTeamHistoryBatch: async () => ({}),
+    getPlayersByTeams: async () => [], getPlayerLineupStatuses: async () => [],
+    getLearningReviews: async () => [],
+    appendPredictions: async () => assert.fail('Sporting forecasts must not write betting evidence'),
+  };
+  const svc = new PredictionService(db, { getMatchDetails: async () => assert.fail('No provider access') });
+  const req = { homeTeamId: 'h', awayTeamId: 'a', competition: 'Serie A', matchId: 'm1', season: '2026' };
+  svc.getCalibrationProfile = async () => ({ calibrationPoints: [], nObservations: 0, byFamily: {}, learnedBlendWeights: {} });
+  const full = formatPrediction(await svc.predict(req, { recordAudit: false, suppressProspective: true }));
+  svc.getCalibrationProfile = () => assert.fail('Sporting forecasts must not read calibration');
+  svc.applyAdaptiveTuning = () => assert.fail('Sporting forecasts must not wait for market tuning');
+  const sport = await svc.predict(req, { sportingViewOnly: true });
+  assert.deepEqual(sport.valueOpportunities, []);
+  assert.equal(sport.canonicalRecommendation, undefined);
+  const charts = formatPrediction(sport);
+  for (const key of ['lambdaHome', 'lambdaAway', 'goalProbabilities', 'shotsPrediction', 'cardsPrediction', 'foulsPrediction', 'cornersPrediction']) {
+    assert.deepEqual(charts[key], full[key], key);
+  }
 });

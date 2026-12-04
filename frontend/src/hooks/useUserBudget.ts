@@ -9,7 +9,7 @@ type BudgetContext = { mode: 'automatic'; family: WalletFamily } | { mode: 'lega
 
 export const walletMatchKey = (family: WalletFamily, matchId: string): string => `${family}:${matchId}`;
 
-export function useUserBudget(activeUser: string, context: BudgetContext = { mode: 'automatic', family: 'A' }) {
+export function useUserBudget(activeUser: string, context: BudgetContext = { mode: 'automatic', family: 'A' }, enabled = true) {
   const [budget, setBudget] = useState<any>(null);
   const [portfolios, setPortfolios] = useState<ComparisonPortfolio[]>([]);
   const [walletBets, setWalletBets] = useState<ComparisonBet[]>([]);
@@ -68,8 +68,8 @@ export function useUserBudget(activeUser: string, context: BudgetContext = { mod
   }, [activeUser, family]);
 
   useEffect(() => {
-    void loadUserContext();
-  }, [loadUserContext]);
+    if (enabled) void loadUserContext();
+  }, [enabled, loadUserContext]);
 
   const bankroll = Number(budget?.available_budget ?? 0);
   const placedBetKeySet = useMemo(

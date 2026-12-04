@@ -286,6 +286,9 @@ export const fitModel = (params: { competition: string; season?: string; fromDat
   API.post<ApiResponse<any>>('/model/fit', params).then(r => r.data);
 
 // Predictions
+export const getSportingPrediction = (matchId: string, options?: { force?: boolean }) =>
+  cachedGet<any>(`/predict/sporting/${encodeURIComponent(matchId)}`, { timeout: 22_000 }, { cacheMs: 120_000, ...options });
+
 export const getPrediction = (request: {
   allowSportingOnly?: boolean;
   homeTeamId: string;

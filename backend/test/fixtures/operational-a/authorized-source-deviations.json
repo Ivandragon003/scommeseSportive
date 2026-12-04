@@ -899,6 +899,32 @@
           "sha256": "4e22530894f7d3581059e3ff74e81a9d64f84298951df8b8e7568fc353b570fd"
         }
       ]
+    },
+    {
+      "review": "sporting-read-only-v1",
+      "reason": "The authenticated sporting-only view exits before market, calibration, or persistence. Existing operational calls and golden forecast results are unchanged.",
+      "edits": [
+        {
+          "file": "backend/src/services/PredictionService.ts",
+          "before": "export interface PredictionExecutionOptions {\n",
+          "after": "export interface PredictionExecutionOptions {\n  /** Read-only display of the same upstream sporting probabilities, without market analysis. */\n  sportingViewOnly?: boolean;\n"
+        },
+        {
+          "file": "backend/src/services/PredictionService.ts",
+          "before": "    await this.applyAdaptiveTuning(derivedRequest.competition ?? homeTeam?.competition ?? awayTeam?.competition ?? undefined);\n",
+          "after": "    if (!options.sportingViewOnly) await this.applyAdaptiveTuning(derivedRequest.competition ?? homeTeam?.competition ?? awayTeam?.competition ?? undefined);\n"
+        },
+        {
+          "file": "backend/src/services/PredictionService.ts",
+          "before": "    const prospectiveInputs = modelAProspectiveEnabled() ? new ModelAInputCapture() : null;\n",
+          "after": "    const prospectiveInputs = !options.sportingViewOnly && modelAProspectiveEnabled() ? new ModelAInputCapture() : null;\n"
+        },
+        {
+          "file": "backend/src/services/PredictionService.ts",
+          "before": "    probs.flatProbabilities = this.dropUnavailableUnderstatMarkets(probs.flatProbabilities);\n\n    // Allinea",
+          "after": "    probs.flatProbabilities = this.dropUnavailableUnderstatMarkets(probs.flatProbabilities);\n\n    // The charts already use these sporting forecasts; calibration below is for market analysis.\n    if (options.sportingViewOnly) {\n      return {\n        algorithmVersion: ALGORITHM_VERSION,\n        rankingVersion: RANKING_VERSION,\n        backtestEngineVersion: BACKTEST_ENGINE_VERSION,\n        matchId: request.matchId || uuidv4(),\n        competition: ensembleCompetition,\n        homeTeam: homeTeam?.name || 'Home',\n        awayTeam: awayTeam?.name || 'Away',\n        probabilities: probs,\n        valueOpportunities: [],\n        modelConfidence: context.richnessScore,\n        richnessScore: Number(context.richnessScore ?? 0),\n        historicalCoverage: context.historicalCoverage,\n        lineupXgAdjustments,\n        computedAt: operationalTime,\n      };\n    }\n\n    // Allinea"
+        }
+      ]
     }
   ]
 }

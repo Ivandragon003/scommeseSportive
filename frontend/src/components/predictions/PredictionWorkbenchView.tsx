@@ -1,3 +1,4 @@
+import { useSportingForecast } from '../../hooks/useSportingForecast';
 import React, { useEffect } from 'react';
 import { AppSelect } from '../common/AppSelect';
 import { ArrowLeft } from 'lucide-react';
@@ -816,17 +817,20 @@ const PredictionWorkbenchView: React.FC<PredictionWorkbenchViewProps> = ({ vm })
   const selectedDay = routeDay === 'all' ? 'all'
     : grouped.some(group => group.key === routeDay) ? routeDay
       : grouped.find(group => group.key === today)?.key ?? grouped[0]?.key ?? null;
+  const matchId = routeMatchId ?? '';
+  const completed = activeMatchRow?.home_goals != null && activeMatchRow?.away_goals != null;
+  const started = Boolean(activeMatchRow?.date && Date.parse(activeMatchRow.date) <= Date.now());
+  const sporting = useSportingForecast(detailView === 'sporting' && activeMatchRow && !started && !completed ? matchId : '');
   const railGroups = grouped.slice(0, 7);
   const extraDay = grouped.find(group => group.key === selectedDay && !railGroups.some(item => item.key === group.key));
   if (extraDay) railGroups.push(extraDay);
   useEffect(() => {
-    if (routeMatchId && activeMatchRow && activeMatchId !== routeMatchId) {
+    if (detailView === 'bets' && routeMatchId && activeMatchRow && activeMatchId !== routeMatchId) {
       void handleAnalyze(activeMatchRow);
-    } else if (activeMatchId && (!routeMatchId || (!activeMatchRow && activeMatchId !== routeMatchId))) {
+    } else if (activeMatchId && activeMatchId !== routeMatchId) {
       clearAnalysisState();
     }
-  }, [routeMatchId, activeMatchRow, activeMatchId, clearAnalysisState, handleAnalyze]);
-  const matchId = routeMatchId ?? '';
+  }, [detailView, routeMatchId, activeMatchRow, activeMatchId, clearAnalysisState, handleAnalyze]);
   const listLoading = upcomingLoading || !visibleListLoaded;
   useEffect(() => {
     if (!matchId) return;
@@ -835,7 +839,8 @@ const PredictionWorkbenchView: React.FC<PredictionWorkbenchViewProps> = ({ vm })
     document.querySelector('.main-content')?.scrollTo({ top: 0, behavior: 'auto' });
   }, [matchId]);
   const pred = String(analysis.pred?.matchId ?? '') === matchId ? analysis.pred : null;
-  const sportingPred = String(analysis.sportingPred?.matchId ?? '') === matchId ? analysis.sportingPred : null;
+  const legacySportingPred = String(analysis.sportingPred?.matchId ?? '') === matchId ? analysis.sportingPred : null;
+  const sportingPred = sporting.prediction ?? (completed ? legacySportingPred : null);
   const choice = pred ? vm.finalRecommendedChoice : null;
   const automatic = pred?.automaticRecommendation;
   const walletRows = vm.userBudget.walletBets.filter(bet => bet.matchId === matchId);
@@ -843,8 +848,6 @@ const PredictionWorkbenchView: React.FC<PredictionWorkbenchViewProps> = ({ vm })
   const choiceBookmaker = String(choice?.bookmakerName ?? analysis.bookmakerBySelection[choice?.selection ?? ''] ?? pred?.canonicalRecommendation?.odds?.bookmakerBySelection?.[choice?.selection ?? ''] ?? '').trim();
   const realQuote = !!choice && Number(choice.bookmakerOdds) > 1 && !!choiceBookmaker
     && (automatic ? !!automatic.odds && !/synthetic|model|estimated/i.test(String(automatic.odds.source ?? '')) : pred?.oddsSource === 'odds_api');
-  const completed = activeMatchRow?.home_goals != null && activeMatchRow?.away_goals != null;
-  const started = activeMatchRow?.date && Date.parse(activeMatchRow.date) <= Date.now();
   const sourceTime = automatic?.odds?.updatedAt ?? automatic?.odds?.capturedAt ?? pred?.canonicalRecommendation?.odds?.capturedAt ?? pred?.oddsCapturedAt ?? pred?.oddsUpdatedAt;
   const renderActions = (family: 'A' | 'C', opportunity: any, registered = false, quoteCapturedAt?: string | null) => <ModelBetActions key={`${family}:${matchId}:${opportunity.selection}`}
     family={family} matchId={matchId} opportunity={opportunity}
@@ -908,12 +911,12 @@ const PredictionWorkbenchView: React.FC<PredictionWorkbenchViewProps> = ({ vm })
           : <p role="alert">Partita non trovata nei dati disponibili. Torna all’elenco per scegliere un’altra partita.</p>}
       </div></section> : <div className="pr-right"><MatchupHeader match={activeMatchRow} prediction={sportingPred ?? pred} teams={selection.teams}
         meta={`${activeMatchRow?.competition ?? competition} · ${formatKickoff(activeMatchRow?.date)}${actualScore ? ` · Risultato finale ${actualScore}` : started ? ' · Risultato in attesa' : ''}`}
-        onRefresh={vm.handleRefresh} loading={analysis.loading} />
+        onRefresh={detailView === 'bets' ? vm.handleRefresh : sporting.retry} loading={detailView === 'bets' ? analysis.loading : sporting.loading} />
         <div className="pr-detail-tabs" role="tablist" aria-label="Contenuto della partita">
           <button type="button" role="tab" aria-selected={detailView === 'sporting'} onClick={() => patchUrl({ detail: null }, { replace: true })}>Analisi sportiva</button>
           <button type="button" role="tab" aria-selected={detailView === 'bets'} onClick={() => patchUrl({ detail: 'bets' }, { replace: true })}>Giocate A e C</button>
         </div>
-        {detailView === 'sporting' ? <SportingAnalysis error={analysis.analysisError} onRetry={!started && !completed ? vm.handleRefresh : undefined} prediction={sportingPred} teams={selection.teams} match={activeMatchRow} loading={analysis.loading} /> : <section aria-label="Migliori giocate per modello"><p>Le migliori selezioni A e C vengono verificate con quote reali. Se mancano, i grafici restano disponibili ma la giocata non è verificabile.</p>
+        {detailView === 'sporting' ? <SportingAnalysis error={completed ? analysis.analysisError : sporting.error} onRetry={!started && !completed ? sporting.retry : undefined} prediction={sportingPred} teams={selection.teams} match={activeMatchRow} loading={completed ? analysis.loading : sporting.loading} /> : <section aria-label="Migliori giocate per modello"><p>Le migliori selezioni A e C vengono verificate con quote reali. Se mancano, i grafici restano disponibili ma la giocata non è verificabile.</p>
         {!started && !completed && activeMatchRow && <MatchQuoteRequest key={matchId} match={activeMatchRow} onLoaded={vm.handleRefresh} ready={activeMatchId === matchId && !analysis.loading} hasQuotes={Object.keys(analysis.odds).length > 0 && Date.now() - Date.parse(pred?.oddsCapturedAt ?? '') <= 5 * 60_000} />}
         <section aria-label="Giocate della partita"><h2>Giocate registrate in euro</h2>{vm.userBudget.loading ? <p role="status">Caricamento giocate…</p> : vm.userBudget.error ? <p role="alert">{vm.userBudget.error}</p> : <WalletBetTable rows={walletRows} model="all" emptyText="Nessuna puntata registrata per questa partita." />}</section>
         <MatchModelAdvice matchId={matchId} fallbackA={aAdvice} coordinator={modelAdvice} registeredFamilies={registeredFamilies} kickoffAt={activeMatchRow?.date} finished={completed} renderActions={renderActions} />

@@ -132,6 +132,7 @@ const setupBaseMocks = () => {
     ],
   } as any);
   mockedApi.getUpcomingMatches.mockResolvedValue({ data: [matchRow] } as any);
+  mockedApi.getSportingPrediction.mockImplementation(async (id) => ({ success: true, data: buildPrediction({ matchId: id }) }));
   mockedApi.getRecentMatches.mockResolvedValue({ data: [] } as any);
   mockedApi.getMatchdayMap.mockResolvedValue({ data: { match_1: 34 } } as any);
   mockedApi.getBudget.mockResolvedValue({
@@ -187,7 +188,7 @@ const deferred = <T,>() => { let resolve!: (value: T) => void; let reject!: (err
   const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
 
 describe('Partite: consigli semplici e orchestrazione indipendente', () => {
-  test('mount reads calendar and wallet once without running predictions or reconstructed matchdays', async () => {
+  test('mount reads the calendar without wallets, predictions or reconstructed matchdays', async () => {
     renderPredictions(); await screen.findByRole('button', { name: /Inter vs Milan/ });
     expect(screen.getByRole('heading', { name: 'Partite' })).toBeTruthy();
     expect(screen.getByRole('tab', { name: 'In programma' })).toBeTruthy();
@@ -197,7 +198,7 @@ describe('Partite: consigli semplici e orchestrazione indipendente', () => {
     expect(mockedApi.getMatchdayMap).not.toHaveBeenCalled();
     expect(mockedApi.getPrediction).not.toHaveBeenCalled();
     expect(mockedAdvice).not.toHaveBeenCalled();
-    expect(mockedWallets).toHaveBeenCalledTimes(1);
+    expect(mockedWallets).not.toHaveBeenCalled();
   });
   test('cache-only A analysis starts independently while C preview is pending', async () => {
     setupAnalysis(); const pending = deferred<any>(); const a = deferred<any>();
@@ -267,6 +268,7 @@ describe('Partite: consigli semplici e orchestrazione indipendente', () => {
     await waitFor(() => expect(signal?.aborted).toBe(true));
     fireEvent.click(await screen.findByRole('button', { name: 'Tutte' }));
     fireEvent.click(await screen.findByRole('button', { name: /Napoli vs Roma/ }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Giocate A e C' }));
     await waitFor(() => expect(mockedApi.getPrediction).toHaveBeenCalledTimes(2));
     await act(async () => pending.resolve({ status: 'UNAVAILABLE' }));
     expect(mockedApi.getPrediction.mock.calls[1][0].matchId).toBe('match_2');
@@ -282,6 +284,7 @@ describe('Partite: consigli semplici e orchestrazione indipendente', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tutte le partite' })); await waitFor(() => expect(signal?.aborted).toBe(true));
     fireEvent.click(await screen.findByRole('button', { name: 'Tutte' }));
     fireEvent.click(await screen.findByRole('button', { name: /Napoli vs Roma/ }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Giocate A e C' }));
     await waitFor(() => expect(mockedApi.getPrediction).toHaveBeenCalledTimes(2));
     await act(async () => a.resolve({ data: buildPrediction() }));
     expect(screen.queryByRole('heading', { name: 'Inter vs Milan' })).toBeNull();
@@ -347,8 +350,8 @@ test('when today has no fixture the first available day is selected without brea
   window.history.replaceState(null, '', '/predictions?day=2026-05-23&match=match_2');
   renderPredictions();
   await screen.findByRole('heading', { name: 'Napoli vs Roma' });
-  await waitFor(() => expect(mockedAdvice).toHaveBeenCalledWith('match_2', expect.anything()));
-  expect(mockedApi.getPrediction.mock.calls.every(call => call[0].matchId === 'match_2')).toBe(true);
+  await waitFor(() => expect(mockedApi.getSportingPrediction).toHaveBeenCalledWith('match_2', expect.anything()));
+  expect(mockedApi.getPrediction).not.toHaveBeenCalled();
 });
 
 
@@ -374,7 +377,7 @@ test('remount reads the current completed-match link and its league and season w
 });
 
 
-test('opening a match starts on sporting charts with a separate betting section and cache-only odds', async () => {
+test('opening a match only reads sporting data; bets opt in to wallets and cache-only odds', async () => {
   setupAnalysis();
   renderPredictions();
   fireEvent.click(await screen.findByRole('button', { name: /Inter vs Milan.*Vedi analisi/ }));
@@ -383,12 +386,15 @@ test('opening a match starts on sporting charts with a separate betting section 
   expect(screen.getByRole('region', { name: 'Grafici tiri' })).toBeTruthy();
   expect(within(screen.getByLabelText('Forza Inter')).getAllByText('—')).toHaveLength(2);
   expect(screen.queryByRole('region', { name: 'Migliori giocate per modello' })).toBeNull();
-  expect(mockedApi.getOddsForMatch).toHaveBeenCalledWith(expect.objectContaining({ cacheOnly: true }), expect.anything());
-  expect(mockedApi.getPrediction).toHaveBeenCalledTimes(1);
+  expect(mockedApi.getOddsForMatch).not.toHaveBeenCalled();
+  expect(mockedApi.getPrediction).not.toHaveBeenCalled();
+  expect(mockedAdvice).not.toHaveBeenCalled();
+  expect(mockedWallets).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('tab', { name: 'Giocate A e C' }));
   expect(screen.getByRole('region', { name: 'Migliori giocate per modello' })).toBeTruthy();
-  expect(mockedApi.getOddsForMatch).toHaveBeenCalledTimes(1);
-  expect(mockedApi.getPrediction).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(mockedApi.getPrediction).toHaveBeenCalledTimes(1));
+  expect(mockedApi.getOddsForMatch).toHaveBeenCalledWith(expect.objectContaining({ cacheOnly: true }), expect.anything());
+  expect(mockedWallets).toHaveBeenCalledTimes(1);
 });
 
 
@@ -461,4 +467,17 @@ test('unavailable match link keeps its URL and shows a way back to the calendar'
   expect(new URLSearchParams(window.location.search).get('match')).toBe('unknown_match');
   fireEvent.click(screen.getByRole('button', { name: 'Tutte le partite' }));
   await screen.findByRole('button', { name: /Inter vs Milan/ });
+});
+
+test('sporting timeout can be retried without requests for wallets, quotes or bets', async () => {
+  mockedApi.getSportingPrediction.mockRejectedValueOnce(new Error('timeout of 22000ms exceeded'));
+  renderPredictions();
+  fireEvent.click(await screen.findByRole('button', { name: /Inter vs Milan.*Vedi analisi/ }));
+  expect((await screen.findByRole('alert')).textContent).toContain('Il servizio dati non ha risposto in tempo.');
+  fireEvent.click(screen.getByRole('button', { name: 'Riprova analisi sportiva' }));
+  expect(await screen.findByRole('region', { name: 'Grafici gol' })).toBeTruthy();
+  expect(mockedApi.getSportingPrediction).toHaveBeenLastCalledWith('match_1', { force: true });
+  expect(mockedApi.getOddsForMatch).not.toHaveBeenCalled();
+  expect(mockedApi.getPrediction).not.toHaveBeenCalled();
+  expect(mockedWallets).not.toHaveBeenCalled();
 });

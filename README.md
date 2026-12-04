@@ -107,8 +107,9 @@ l'origine locale. La documentazione non cambia automaticamente il proxy.
 
 ## Uso dell'app
 
-Il dettaglio distingue analisi sportiva, proposte A/C e quote. Il primo calcolo
-sportivo usa dati e quote salvati; aprire la scheda giocate può richiedere quote
+Il dettaglio distingue analisi sportiva, proposte A/C e quote. I grafici usano
+soltanto dati sportivi: non aspettano quote, calibrazione o portafogli.
+Aprire la scheda giocate può richiedere quote
 reali al provider, entro i controlli di budget. L'anteprima C usa soltanto la
 cache. Le puntate manuali richiedono conferma e verifica server di selezione,
 quota e saldo disponibile; aprire un consiglio non registra una puntata.
