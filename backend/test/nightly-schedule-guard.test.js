@@ -315,12 +315,20 @@ test('recovery fails closed on uncertain active-run metadata without a provider 
 test('workflow gates every maintenance step before npm/build and the shell accepts all three guarded cron strings', (t) => {
   const root = join(__dirname, '../..');
   const workflow = readFileSync(join(root, '.github/workflows/nightly-sync.yml'), 'utf8');
+  const steps = new Map(workflow.split(/^ {6}- name: /m).slice(1).map(block => {
+    const [name, ...lines] = block.split(/\r?\n/);
+    return [name, lines.join('\n')];
+  }));
+  const step = name => {
+    assert.ok(steps.has(name), `Missing workflow step: ${name}`);
+    return steps.get(name);
+  };
   assert.equal((workflow.match(/timezone: Europe\/Rome/g) ?? []).length, 3);
   assert.match(workflow, /recover_missing_fixtures:\s+description:[^\r\n]+\s+type: boolean\s+required: false\s+default: false/);
   assert.match(workflow, /RECOVER_MISSING_FIXTURES: \$\{\{ inputs.recover_missing_fixtures \|\| 'false' \}\}/);
   assert.match(workflow, /allow_early_manual_run:\s+description:[^\r\n]+\s+type: boolean\s+required: false\s+default: false/);
   assert.match(workflow, /ALLOW_EARLY_MANUAL_RUN: \$\{\{ inputs.allow_early_manual_run \|\| 'false' \}\}/);
-  const syncStep = workflow.split('name: Run nightly sync')[1].split('name: Confirm enabled A/C completion')[0];
+  const syncStep = step('Run nightly sync');
   assert.match(syncStep, /RESEARCH_NIGHTLY_WINDOW_HOURS: \$\{\{ steps\.nightly_guard\.outputs\.early_manual == 'true' && '24' \|\| vars\.RESEARCH_NIGHTLY_WINDOW_HOURS \|\| '' \}\}/);
   const { loadNightlyPolicy, nextNightlyBoundary } = require('../dist/research/ResearchNightly');
   const earlyPolicy = loadNightlyPolicy({ RESEARCH_NIGHTLY_ENABLED: 'true', RESEARCH_NIGHTLY_MINUTE: '7', RESEARCH_NIGHTLY_WINDOW_HOURS: '24' });
@@ -334,8 +342,15 @@ test('workflow gates every maintenance step before npm/build and the shell accep
   assert.match(workflow, /actions: read/); assert.match(workflow, /cancel-in-progress: false/);
   assert.ok(workflow.indexOf('nightly-schedule-guard.js') < workflow.indexOf('run: npm ci'));
   for (const name of ['Install backend dependencies', 'Build backend', 'Run nightly sync']) {
-    assert.match(workflow, new RegExp(`name: ${name}\\r?\\n        if: steps.nightly_guard.outputs.run == 'true'`));
+    assert.match(step(name), /^ {8}if: steps\.nightly_guard\.outputs\.run == 'true'$/m);
   }
+  assert.match(step('Install backend dependencies'), /^ {8}id: backend_dependencies$/m);
+  const quota = step('Send optional The Odds API quota email');
+  assert.ok(workflow.indexOf('name: Send optional The Odds API quota email') > workflow.indexOf('run: bash scripts/ci/nightly-sync.sh'));
+  assert.match(quota, /^ {8}if: \$\{\{ !cancelled\(\) && steps\.nightly_guard\.outputs\.run == 'true' && vars\.ODDS_QUOTA_EMAIL_ENABLED == 'true' && steps\.backend_dependencies\.outcome == 'success' \}\}$/m);
+  assert.match(quota, /^ {8}continue-on-error: true$/m);
+  assert.match(quota, /^ {8}timeout-minutes: 2$/m);
+  assert.match(quota, /^ {8}run: node scripts\/notify-odds-quota\.js$/m);
   const bash = process.platform === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : '/bin/bash';
   if (!existsSync(bash)) return t.skip('Bash unavailable; guard and workflow assertions executed.');
   for (const cron of NIGHTLY_CRONS) {

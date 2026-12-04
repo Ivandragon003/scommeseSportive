@@ -8,7 +8,8 @@ import { HybridArtifact, predictHybrid, validateArtifact } from './CatBoostModel
 import { CalibrationSample, explainResearchDecision, ResearchQuote } from './ResearchEvaluation';
 import { GoalSettlement, normalizeScoreMatrix, scoreMatrixMarkets, settleGoalQuote } from './GoalSettlement';
 import { isChallengerTeamMarketPolicy, challengerAllowedMarkets, usesChallengerTeamMarkets } from './ChallengerMarketCoverage';
-import { appQuoteMissingStatisticFields, appQuoteSettlementSupported, settleAppRecommendationQuote } from './AppRecommendationQuotes';
+import { appQuoteSettlementSupported } from './AppRecommendationQuotes';
+import { appQuoteMissingStatisticFields, assessStoredAppQuote } from './ResearchSettlementQuotes';
 import { CoherentCalibrationMode, CoherentCalibrationProfile, COHERENT_PROBABILITY_PROTOCOL, applyCoherentProbabilityPipeline, coherentProbabilityPipelineHash } from './CoherentProbabilityPipeline';
 import { researchHash } from './ResearchStore';
 import { buildProbabilityConfiguration } from './ProbabilityConfiguration';
@@ -170,7 +171,7 @@ function assessResearchSettlement(bet: Record<string, any>, match: Record<string
     && (bet.family === 'A' || bet.family === 'C' && (isChallengerTeamMarketPolicy(bet.snapshot?.marketPolicyVersion)
       || isChallengerTeamMarketPolicy(bet.snapshot?.probabilityConfiguration?.marketPolicyVersion)
       || isChallengerTeamMarketPolicy(quote.marketPolicyVersion)));
-  const outcome = appExecution ? settleAppRecommendationQuote(quote, { ...match, home_goals: homeGoals, away_goals: awayGoals })
+  const outcome = appExecution ? assessStoredAppQuote(quote, { ...match, home_goals: homeGoals, away_goals: awayGoals })
     : settleGoalQuote(quote, homeGoals, awayGoals);
   const multiplier = outcome.returnMultiplier;
   if (multiplier !== null) return { outcome: { ...outcome, returnMultiplier: multiplier }, homeGoals, awayGoals, appExecution };
