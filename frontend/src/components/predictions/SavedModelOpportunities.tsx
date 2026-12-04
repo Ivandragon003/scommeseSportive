@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import '../../features/wallets/wallets.css';
 import { getManualModelOpportunities } from '../../utils/modelBetActionsApi';
 import ModelBadge from '../../features/wallets/ModelBadge';
@@ -10,21 +10,24 @@ export default function SavedModelOpportunities({ matchId, family = 'all', from,
   const [rows, setRows] = useState<any[]>([]);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(true);
+  const generation = useRef(0);
   const refresh = useCallback(async () => {
+    const request = ++generation.current;
     setLoading(true); setError(false);
     try {
-      const entries = await getManualModelOpportunities();
+      const entries = await getManualModelOpportunities(matchId);
+      if (request !== generation.current) return;
       if (!Array.isArray(entries)) throw new Error('Archivio non valido.');
       setRows(entries);
     }
-    catch { setError(true); }
-    finally { setLoading(false); }
-  }, []);
+    catch { if (request === generation.current) setError(true); }
+    finally { if (request === generation.current) setLoading(false); }
+  }, [matchId]);
   useEffect(() => {
     void refresh();
     const listener = () => { void refresh(); };
     window.addEventListener('model-opportunity-archived', listener);
-    return () => window.removeEventListener('model-opportunity-archived', listener);
+    return () => { generation.current += 1; window.removeEventListener('model-opportunity-archived', listener); };
   }, [refresh]);
   const visible = rows.filter((row) => (!matchId || row.matchId === matchId) && (family === 'all' || row.family === family)
     && (!from || Date.parse(row.createdAt) >= Date.parse(from)) && (!to || Date.parse(row.createdAt) <= Date.parse(to)));

@@ -19,6 +19,13 @@ test('saved-only archives respect model and period without pretending they are f
   expect(screen.getByText(/nessun capitale è impegnato/)).toBeTruthy();
 });
 
+test('matched fixture archive is requested from the server with its match id', async () => {
+  get.mockResolvedValue([]);
+  render(<SavedModelOpportunities matchId="m1" />);
+  expect(await screen.findByText('Nessuna opportunità archiviata nei filtri scelti.')).toBeTruthy();
+  expect(get).toHaveBeenCalledWith('m1');
+});
+
 test('failed archive reads remain explicit instead of showing a fabricated empty history', async () => {
   get.mockRejectedValue(new Error('offline'));
   render(<SavedModelOpportunities />);

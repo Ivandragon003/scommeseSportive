@@ -78,6 +78,17 @@ test('stale authentic quotes are archive-only and never move funds', async (t) =
   assert.equal((await research.listLedger()).length, 2);
 });
 
+test('manual archive listing filters before returning rows without a financial transaction', async (t) => {
+  const { client, research, service, input } = await setup(t, { stale: true, confidence: 'LOW' });
+  await service.archive({ ...input, classification: 'LOW' });
+  await client.execute("INSERT INTO manual_model_archives VALUES ('other-record','other','C','awayWin','LOW','{}','2026-12-01T10:00:00Z')");
+  research.runResearchTransaction = () => assert.fail('A display read must not acquire the financial write lock');
+  const scoped = await service.listArchives('fixture');
+  assert.deepEqual(scoped.map(row => row.matchId), ['fixture']);
+  assert.deepEqual((await service.listArchives()).map(row => row.matchId), ['other', 'fixture']);
+  assert.deepEqual(await service.listArchives("fixture' OR 1 = 1"), []);
+});
+
 test('speculative classification takes precedence over confidence', async (t) => {
   const { service, input } = await setup(t, { confidence: 'HIGH', marketTier: 'SPECULATIVE' });
   await service.archive({ ...input, classification: 'SPECULATIVE' });

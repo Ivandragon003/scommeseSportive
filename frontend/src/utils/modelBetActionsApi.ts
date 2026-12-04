@@ -3,8 +3,9 @@ import API from './api';
 type ModelAction = { family: 'A' | 'C'; matchId: string; selection: string; bookmakerOdds: number; bookmakerName: string };
 export type ManualModelOpportunity = { id: string; family: 'A' | 'C'; matchId: string; selection: string;
   classification: 'LOW' | 'SPECULATIVE'; snapshot: any; createdAt: string };
-export async function getManualModelOpportunities(): Promise<ManualModelOpportunity[]> {
-  const response = await API.get('/wallets/opportunities/manual');
+export async function getManualModelOpportunities(matchId?: string): Promise<ManualModelOpportunity[]> {
+  const response = matchId ? await API.get('/wallets/opportunities/manual', { params: { matchId } })
+    : await API.get('/wallets/opportunities/manual');
   if (response.data?.success !== true || !Array.isArray(response.data.data)) throw new Error('Archivio manuale non disponibile.');
   return response.data.data;
 }

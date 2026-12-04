@@ -131,12 +131,8 @@ export class ManualModelBetService {
     });
   }
 
-  async listArchives(): Promise<any[]> {
-    return this.db.research.runResearchTransaction(async (tx) => {
-      const result = await tx.execute('SELECT id,match_id,family,selection,classification,snapshot_json,created_at FROM manual_model_archives ORDER BY created_at DESC LIMIT 1000');
-      return result.rows.map((row) => ({ id: row.id, matchId: row.match_id, family: row.family, selection: row.selection,
-        classification: row.classification, snapshot: JSON.parse(String(row.snapshot_json)), createdAt: row.created_at }));
-    });
+  async listArchives(matchId?: string): Promise<any[]> {
+    return this.db.research.listManualOpportunityArchives(matchId);
   }
 
   async evidence(id: string): Promise<any> {

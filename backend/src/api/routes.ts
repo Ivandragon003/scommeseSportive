@@ -2118,10 +2118,13 @@ router.post('/research/challenger-preview', async (req: Request, res: Response) 
 });
 
 // User-confirmed manual bets have separate immutable origins; these routes never run Nightly.
-router.get('/wallets/opportunities/manual', async (_req: Request, res: Response) => {
+router.get('/wallets/opportunities/manual', async (req: Request, res: Response) => {
+  const matchId = req.query.matchId;
+  if (matchId !== undefined && (typeof matchId !== 'string' || !matchId.trim() || matchId.length > 200)) {
+    return res.status(400).json({ success: false, error: 'Partita non valida.' });
+  }
   try {
-    const service = new ManualModelBetService(db, svc);
-    return res.json({ success: true, data: await service.listArchives() });
+    return res.json({ success: true, data: await db.research.listManualOpportunityArchives(typeof matchId === 'string' ? matchId.trim() : undefined) });
   } catch { return res.status(503).json({ success: false, error: 'Archivio manuale temporaneamente non disponibile.' }); }
 });
 router.get('/wallets/bets/manual/:id/evidence', async (req: Request, res: Response) => {

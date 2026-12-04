@@ -183,6 +183,16 @@ export class ResearchStore {
     return pending;
   }
 
+  /** Archive display is a read, not a financial transaction. */
+  async listManualOpportunityArchives(matchId?: string): Promise<any[]> {
+    await this.ready();
+    const result = await this.client.execute({ sql: `SELECT id,match_id,family,selection,classification,snapshot_json,created_at
+      FROM manual_model_archives ${matchId ? 'WHERE match_id=?' : ''} ORDER BY created_at DESC LIMIT 1000`,
+      args: matchId ? [matchId] : [] });
+    return result.rows.map((row) => ({ id: row.id, matchId: row.match_id, family: row.family, selection: row.selection,
+      classification: row.classification, snapshot: JSON.parse(String(row.snapshot_json)), createdAt: row.created_at }));
+  }
+
   /** Share one financial write queue with additive virtual-execution policies. */
   async runResearchTransaction<T>(work: (tx: Transaction) => Promise<T>, beforeCommit?: () => void): Promise<T> {
     return this.write(work, beforeCommit);
