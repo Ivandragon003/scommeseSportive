@@ -19,6 +19,7 @@ import { OddsApiService, OddsMatch, OddsApiRequestOptions } from '../services/Od
 import { CoordinatedOddsMatch } from '../services/odds-provider/OddsProviderCoordinator';
 import { providerPolicySkipReason } from '../services/odds-provider/OddsProvider';
 import { forecastRemainingNightlyOddsDemand } from '../services/odds-provider/OddsDemandSimulation';
+import { ODDS_API_FREE_PLAN_CREDITS } from '../services/odds-provider/RuntimeOddsRequestStore';
 import { loadNightlyPolicy } from '../research/ResearchNightly';
 import {
   createOddsProviderCoordinatorBundle,
@@ -2042,7 +2043,7 @@ router.get('/research/odds-status', async (_req: Request, res: Response) => {
     const spentAndReserved = overview.providers.filter((provider) => provider.provider === 'odds_api' && provider.accountScope === accountScope)
       .reduce((sum, provider) => sum + provider.chargedCredits + provider.reservedCredits, 0);
     const provider = overview.providers.find((entry) => entry.provider === 'odds_api' && entry.accountScope === accountScope);
-    const monthlyLimit = provider?.monthlyLimit ?? Number(process.env.ODDS_API_MONTHLY_CREDITS ?? 500);
+    const monthlyLimit = provider?.monthlyLimit ?? ODDS_API_FREE_PLAN_CREDITS;
     const usedCredits = Math.max(spentAndReserved, provider ? monthlyLimit - provider.availableCredits : 0);
     const remaining = forecastRemainingNightlyOddsDemand(fixtures, now.toISOString(), {
       markets: ['h2h', 'totals', 'spreads'], retryRate: .1, hour: policy.hour, minute: policy.minute, windowHours: policy.windowHours,

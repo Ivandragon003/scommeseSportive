@@ -230,11 +230,15 @@ consultazione o riservare ogni richiesta quote alla sola Nightly.
 
 Le richieste autorizzate condividono budget e cache persistenti attraverso
 [SmartOddsRequestStore](../../backend/src/services/odds-provider/SmartOddsRequestStore.ts).
-`ODDS_API_ACCOUNT_SCOPE` deve restare uguale per le chiavi della medesima
-sottoscrizione, anche dopo rotazione. I default pianificano 500 crediti e
-50 di riserva; non dimostrano il piano attivo o il consumo residuo.
-Verificare misure provider, timestamp e reset prima di abilitare nuovi fetch.
-Non cambiare scope o azzerare il ledger per simulare crediti disponibili.
+`ODDS_API_ACCOUNT_SCOPE` identifica il registro condiviso e resta stabile
+anche dopo la rotazione della chiave. Il limite del piano gratuito è di
+500 crediti e la riserva predefinita è di 50. Se il registro blocca una
+richiesta per quota o per cambio di mese, il gestore rilegge gli header con
+`GET /v4/sports`, che costa zero crediti. Una rilevazione valida e più recente
+aggiorna la disponibilità, mantenendo le prenotazioni in corso e gli addebiti
+incerti. Il codice `OUT_OF_USAGE_CREDITS` blocca nuove richieste di quote anche
+se la risposta non contiene gli header numerici. Il registro delle richieste
+precedenti resta consultabile. [Documentazione The Odds API](https://the-odds-api.com/liveapi/guides/v4/#get-sports)
 
 `RUN_ODDS_SYNC=false` e `ODDS_INFORMATIONAL_NETWORK_ENABLED=false` spengono
 la raccolta informativa generale, ma non equivalgono a un blocco di tutte

@@ -13,7 +13,8 @@ import { ResearchRecommendationStore } from '../research/ResearchRecommendationS
 import { ResearchMonitoringStore } from '../research/ResearchMonitoring';
 import { ResearchExperimentStore } from '../research/ResearchExperimentStore';
 import { ChallengerAdoptionStore } from '../research/ChallengerAdoption';
-import { SmartOddsRequestStore } from '../services/odds-provider/SmartOddsRequestStore';
+import { RuntimeOddsRequestStore } from '../services/odds-provider/RuntimeOddsRequestStore';
+import type { SmartOddsRequestStore } from '../services/odds-provider/SmartOddsRequestStore';
 import { assessFinalObservations } from '../services/FinalObservationLock';
 import { CURRENT_ODDS_MAPPING, LEGACY_ODDS_MAPPING, quarantineLegacyShotTotals } from '../services/OddsSnapshotQuarantine';
 
@@ -210,7 +211,7 @@ export class DatabaseService {
     this.researchMonitoring = new ResearchMonitoringStore(this.db, () => this.initPromise);
     this.researchExperiments = new ResearchExperimentStore(this.db, () => this.initPromise);
     this.challengerAdoption = new ChallengerAdoptionStore(this.db, () => this.initPromise);
-    this.oddsRequests = new SmartOddsRequestStore(this.db, () => this.initPromise);
+    this.oddsRequests = new RuntimeOddsRequestStore(this.db, () => this.initPromise);
   }
 
   private normalizeValue(value: unknown): unknown {
