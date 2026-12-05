@@ -884,3 +884,101 @@ test('pre-023 comparison counts all 300 abstaining pairs exactly without truncat
     await assert.rejects(f.execution.getComparisonDecisionPairs({ ...scope, limit: 0 }), /scope/i);
   } finally { await f.close(); }
 });
+
+test('recommendation commit replays a busy write only after rollback, with no duplicate evidence', async () => {
+  const f = await setup({ matches: 1 });
+  try {
+    const { jobs } = await claim(f);
+    const item = prepared(f, jobs[0]);
+    const open = f.client.transaction.bind(f.client);
+    let writes = 0, rolledBack = 0;
+    f.client.transaction = async mode => {
+      const tx = await open(mode);
+      if (mode === 'write' && ++writes === 1) {
+        const rollback = tx.rollback.bind(tx);
+        tx.rollback = async () => { await rollback(); rolledBack++; };
+        tx.commit = async () => { throw Object.assign(new Error('database is locked'), { code: 'SQLITE_BUSY' }); };
+      }
+      return tx;
+    };
+    const result = await f.execution.commitBatch([item]);
+    assert.equal(writes, 2);
+    assert.equal(rolledBack, 1);
+    assert.equal(result.decisions.length, 2);
+    assert.equal(await count(f.client, 'research_execution_inputs'), 1);
+    assert.equal(await count(f.client, 'research_execution_decisions'), 2);
+    assert.equal((await f.execution.listJobs({ runId: RUN }))[0].status, 'COMPLETED');
+  } finally { await f.close(); }
+});
+
+test('recommendation commit does not retry transport errors even after rollback', async () => {
+  const f = await setup({ matches: 1 });
+  try {
+    const { jobs } = await claim(f);
+    const open = f.client.transaction.bind(f.client);
+    let writes = 0;
+    f.client.transaction = async mode => {
+      const tx = await open(mode);
+      if (mode === 'write') {
+        writes++;
+        tx.commit = async () => { throw Object.assign(new Error('unknown outcome'), { code: 'SERVER_ERROR' }); };
+      }
+      return tx;
+    };
+    await assert.rejects(() => f.execution.commitBatch([prepared(f, jobs[0])]), { code: 'SERVER_ERROR' });
+    assert.equal(writes, 1);
+    assert.equal(await count(f.client, 'research_execution_inputs'), 0);
+    assert.equal(await count(f.client, 'research_execution_decisions'), 0);
+  } finally { await f.close(); }
+});
+
+test('a busy recommendation retry revalidates the lease after rollback', async () => {
+  const f = await setup({ matches: 1 });
+  try {
+    const { jobs } = await claim(f);
+    const item = prepared(f, jobs[0]);
+    const open = f.client.transaction.bind(f.client);
+    let writes = 0;
+    f.client.transaction = async mode => {
+      const tx = await open(mode);
+      if (mode === 'write' && ++writes === 1) {
+        tx.commit = async () => {
+          f.setTime(KICKOFF);
+          throw Object.assign(new Error('database is locked'), { code: 'SQLITE_BUSY' });
+        };
+      }
+      return tx;
+    };
+    await assert.rejects(() => f.execution.commitBatch([item]), /lease|window closed/i);
+    assert.equal(writes, 2);
+    assert.equal(await count(f.client, 'research_execution_inputs'), 0);
+    assert.equal(await count(f.client, 'research_execution_decisions'), 0);
+  } finally { await f.close(); }
+});
+
+
+test('recommendation commit retries a closed remote stream after a busy lazy BEGIN', async () => {
+  const f = await setup({ matches: 1 });
+  try {
+    const { jobs } = await claim(f);
+    const open = f.client.transaction.bind(f.client);
+    Object.defineProperty(f.client, 'protocol', { value: 'http' });
+    let writes = 0, closed = 0;
+    f.client.transaction = async mode => {
+      if (mode === 'write' && ++writes === 1) return {
+        closed: true,
+        async execute(sql) {
+          assert.equal(sql, 'SELECT 1');
+          throw Object.assign(new Error('database is locked'), { code: 'SQLITE_BUSY' });
+        },
+        close() { closed++; },
+      };
+      return open(mode);
+    };
+    const result = await f.execution.commitBatch([prepared(f, jobs[0])]);
+    assert.equal(writes, 2);
+    assert.equal(closed, 1);
+    assert.equal(result.decisions.length, 2);
+    assert.equal(await count(f.client, 'research_execution_inputs'), 1);
+  } finally { await f.close(); }
+});

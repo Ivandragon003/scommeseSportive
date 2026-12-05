@@ -23,6 +23,10 @@ export type RecommendationNightlySummary = NightlySummary & {
   failureCode?: 'TRANSACTION_CLOSED' | 'SQLITE_BUSY' | 'SQLITE_CONSTRAINT' | 'SERVER_ERROR';
   recoveryOf?: string; recoveryTargetCount?: number;
 };
+const PREPARATION_REASONS = new Set([
+  'recommendation_fixture_not_eligible', 'recommendation_fixture_changed',
+  'recommendation_job_identity_invalid', 'paper_app_prediction_identity_invalid',
+]);
 const RETRYABLE_ODDS_REASONS = new Set(['odds_credit_budget_exhausted', 'odds_cache_only', 'odds_reset_unconfirmed']);
 const technicalQuotePair = (decisions: RecommendationCommit['decisions']): boolean => decisions.length === 2
   && decisions.map((decision) => decision.family).sort().join(',') === 'A,C'
@@ -268,11 +272,15 @@ export async function runRecommendationNightly(db: RecommendationDb, options: Op
       } catch (error) {
         const code = safeOddsFailureCode(error);
         const retryable = code !== null && RETRYABLE_ODDS_REASONS.has(code);
-        summary.skippedMatches++; reason(code ?? 'recommendation_preparation_failed');
+        const details = error instanceof Error ? error.message : '';
+        const dbCode = error && typeof error === 'object' && 'code' in error ? error.code : null;
+        const preparationReason = code ?? (dbCode === 'SQLITE_BUSY' ? 'recommendation_preparation_db_busy'
+          : PREPARATION_REASONS.has(details) ? details : 'recommendation_preparation_failed');
+        summary.skippedMatches++; reason(preparationReason);
         summary.errors++;
         if (retryable) summary.retryableMatches = (summary.retryableMatches ?? 0) + 1;
         else summary.apiErrors += code ? 1 : 0;
-        await finish(job, 'ERROR', code ?? 'recommendation_preparation_failed');
+        await finish(job, 'ERROR', preparationReason);
       }
     }
     if (timer) clearInterval(timer);

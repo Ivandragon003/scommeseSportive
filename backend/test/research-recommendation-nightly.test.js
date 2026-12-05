@@ -616,3 +616,16 @@ test('execution preparation errors and lost leases release owned jobs and cannot
     assert.doesNotMatch(JSON.stringify(f.runs), /private URL/);
   }
 });
+
+test('Nightly reports a safe preparation reason without copying arbitrary exception text', async t => {
+  const f = await fixture(t);
+  f.runtime.prepare = async job => {
+    if (job.matchId === 'fixture-0') throw Object.assign(new Error('private connection details'), { code: 'SQLITE_BUSY' });
+    throw new Error('recommendation_fixture_changed');
+  };
+  const result = await execute(f);
+  assert.equal(result.errors, 2);
+  assert.equal(result.reasonCounts.recommendation_preparation_db_busy, 1);
+  assert.equal(result.reasonCounts.recommendation_fixture_changed, 1);
+  assert.ok(!JSON.stringify(f.runs).includes('private connection details'));
+});

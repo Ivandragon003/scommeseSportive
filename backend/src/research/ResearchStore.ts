@@ -155,28 +155,47 @@ export class ResearchStore {
     try { await abandoned.rollback(); } finally { abandoned.close(); }
   }
 
-  private async write<T>(work: (tx: Transaction) => Promise<T>, beforeCommit?: () => void): Promise<T> {
+  private async write<T>(work: (tx: Transaction) => Promise<T>, beforeCommit?: () => void,
+    options: { retryBusy?: boolean } = {}): Promise<T> {
     await this.ensureGuards();
+    const isBusy = (error: unknown) => typeof error === 'object' && error !== null && 'code' in error
+      && error.code === 'SQLITE_BUSY';
+    const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
     const run = async () => {
-      let tx: Transaction;
-      for (let attempt = 0; ; attempt++) {
-        try { tx = await this.client.transaction('write'); break; }
-        catch (error: any) {
-          if (!/SQLITE_BUSY|database is locked/i.test(String(error?.code) + String(error?.message))) throw error;
-          await this.releaseFailedLocalConnection();
-          if (attempt >= 5) throw error;
-          await new Promise((resolve) => setTimeout(resolve, 10 * 2 ** attempt));
+      // Only opt-in callers may replay a whole transaction. They must keep all side effects in the transaction.
+      for (let replay = 0; ; replay++) {
+        let tx: Transaction;
+        for (let attempt = 0; ; attempt++) {
+          try {
+            tx = await this.client.transaction('write');
+            // Hrana starts BEGIN lazily at the first statement. Handle a closed stream from
+            // a busy BEGIN here, before any business work has run.
+            if (options.retryBusy && this.client.protocol !== 'file') {
+              try { await tx.execute('SELECT 1'); } catch (error) { tx.close(); throw error; }
+            }
+            break;
+          } catch (error: any) {
+            if (!/SQLITE_BUSY|database is locked/i.test(String(error?.code) + String(error?.message))) throw error;
+            await this.releaseFailedLocalConnection();
+            if (attempt >= (options.retryBusy ? 7 : 5)) throw error;
+            await wait(options.retryBusy ? Math.min(100 * 2 ** attempt, 1000) : 10 * 2 ** attempt);
+          }
         }
+        let retry = false;
+        try {
+          const result = await work(tx);
+          beforeCommit?.();
+          await tx.commit();
+          return result;
+        } catch (error) {
+          // A lost connection can leave the outcome unknown. Replay only an explicit SQLite lock
+          // after the driver acknowledges rollback on a still-open transaction.
+          const rolledBack = !tx.closed && await tx.rollback().then(() => true, () => false);
+          retry = !!options.retryBusy && replay < 2 && isBusy(error) && rolledBack;
+          if (!retry) throw error;
+        } finally { tx.close(); }
+        await wait(100 * 2 ** replay);
       }
-      try {
-        const result = await work(tx);
-        beforeCommit?.();
-        await tx.commit();
-        return result;
-      } catch (error) {
-        await tx.rollback().catch(() => undefined);
-        throw error;
-      } finally { tx.close(); }
     };
     const pending = this.writeQueue.then(run, run);
     this.writeQueue = pending.catch(() => undefined);
@@ -194,8 +213,9 @@ export class ResearchStore {
   }
 
   /** Share one financial write queue with additive virtual-execution policies. */
-  async runResearchTransaction<T>(work: (tx: Transaction) => Promise<T>, beforeCommit?: () => void): Promise<T> {
-    return this.write(work, beforeCommit);
+  async runResearchTransaction<T>(work: (tx: Transaction) => Promise<T>, beforeCommit?: () => void,
+    options: { retryBusy?: boolean } = {}): Promise<T> {
+    return this.write(work, beforeCommit, options);
   }
 
   private async hasExecutionDecisionColumn(refreshMissing = false): Promise<boolean> {

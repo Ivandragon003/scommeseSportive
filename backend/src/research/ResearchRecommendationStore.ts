@@ -769,6 +769,9 @@ export class ResearchRecommendationStore {
     const calendarExpiries: number[] = [];
     const finalChecks: Array<{ job: any; token: string; quote?: any; observed: number; family?: ResearchFamily; marketPolicy?: string }> = [];
     return this.research.runResearchTransaction(async (transaction) => {
+      // A retry starts with fresh atomic validation and no checks from the rolled-back attempt.
+      calendarExpiries.length = 0;
+      finalChecks.length = 0;
       // Read the reset marker from this same transaction before the batch proxy is built.
       const cutoff = await challengerHistoryCutoff(transaction);
       const bulk = await this.preparePaperBatch(transaction, prepared);
@@ -980,7 +983,7 @@ export class ResearchRecommendationStore {
         const at = this.clock().getTime(); this.assertLease(entry.job, entry.token, at);
         if (entry.quote && this.quoteReason(entry.quote, entry.observed, at, Date.parse(entry.job.kickoffAt), entry.family, entry.marketPolicy)) throw new Error('Execution quote expired before commit');
       }
-    });
+    }, { retryBusy: true });
   }
 
   async listJobs(options: { policyHash?: string; runId?: string; matchId?: string; limit?: number } = {}): Promise<any[]> {
