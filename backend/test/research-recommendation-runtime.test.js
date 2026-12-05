@@ -696,15 +696,15 @@ test('the real app predictor keeps one tuning identity across the price sheets o
   });
   const predictor = new NightlyAppPredictionService(f.db, { getMatchDetails: async () => assert.fail('Unexpected provider request') });
   let tuningLoads = 0;
-  predictor.loadAdaptiveTuningProfile = async () => ({
-    ...predictor.buildEmptyAdaptiveTuningProfile(),
-    generatedAt: new Date(Date.parse(at) + ++tuningLoads * 1000).toISOString(),
-  });
+  predictor.loadAdaptiveTuningProfile = async () => {
+    tuningLoads++;
+    return { ...predictor.buildEmptyAdaptiveTuningProfile(), generatedAt: at };
+  };
   predictor.getCalibrationProfile = async () => ({ calibrationPoints: [{ x: 0, y: 0 }, { x: 1, y: 1 }],
     nObservations: 0, byFamily: {}, learnedBlendWeights: {} });
   const makeSheet = (name, prices) => {
     const quotes = ['homeWin', 'draw', 'awayWin'].map((selection, i) =>
-      quote(selection, ['home', 'draw', 'away'][i], prices[i], { bookmaker: name }));
+      quote(selection, ['home', 'draw', 'away'][i], prices[i], { bookmaker: name, timestampEvidence: 'provider_update' }));
     return { quotes, sharedOdds: { odds: Object.fromEntries(quotes.map(q => [q.selection, q.odds])),
       bookmakerBySelection: Object.fromEntries(quotes.map(q => [q.selection, q.bookmaker])),
       source: 'odds_api', capturedAt: at } };
@@ -715,13 +715,51 @@ test('the real app predictor keeps one tuning identity across the price sheets o
   const appOdds = { load: async () => { loads++;
     return { ...first, metadata: {}, sheets: [first, second] };
   }, getQuotaStatus: () => null };
-  const runtime = new ResearchRecommendationRuntime(f.db, { clock: f.clock, researchRuntime: f.researchRuntime,
-    predictionService: predictor, appOdds, paperMode: true });
+  const runtimeOptions = { clock: f.clock, researchRuntime: f.researchRuntime, predictionService: predictor, appOdds, paperMode: true };
+  let inferenceCalls = 0;
+  const originalPredict = predictor.predict.bind(predictor);
+  predictor.predict = (...args) => { inferenceCalls++; return originalPredict(...args); };
+  const runtime = new ResearchRecommendationRuntime(f.db, { ...runtimeOptions, captureNightlyAStages: false });
   const result = await runtime.prepare(f.job);
   assert.equal(tuningLoads, 1);
   assert.equal(loads, 1);
   assert.equal(result.inputSnapshot.forecasts.A.model.source, 'PredictionService');
   assert.equal(f.calls.modelChecks.find(run => run.summary.source === 'PredictionService').success, true);
-  await runtime.prepare(f.job);
+  assert.equal(result.inputSnapshot.metadata.nightlyAStages, undefined);
+  const baselineCalls = inferenceCalls;
+  f.setTime(at);
+  const instrumented = new ResearchRecommendationRuntime(f.db, { ...runtimeOptions, captureNightlyAStages: true });
+  const observed = await instrumented.prepare(f.job);
   assert.equal(tuningLoads, 2, 'a different preparation gets a fresh scope');
+  assert.equal(loads, 2, 'one existing odds load in each preparation');
+  assert.equal(inferenceCalls - baselineCalls, baselineCalls, 'capture adds no model pass');
+  assert.deepEqual(observed.decisions, result.decisions, 'A and C decisions keep their original values');
+  const withoutInvocationHash = ({ model: { stateHash: _stateHash, ...identity }, ...packet }) => ({ ...packet, model: identity });
+  assert.deepEqual(withoutInvocationHash(observed.inputSnapshot.forecasts.A), withoutInvocationHash(result.inputSnapshot.forecasts.A));
+  assert.deepEqual(observed.inputSnapshot.forecasts.C, result.inputSnapshot.forecasts.C);
+  const envelope = observed.inputSnapshot.metadata.nightlyAStages;
+  const { gunzipSync } = require('node:zlib');
+  const { createHash } = require('node:crypto');
+  const payload = gunzipSync(Buffer.from(envelope.payload, 'base64'));
+  assert.equal(envelope.schemaVersion, 'nightly-a-stages-envelope-v1');
+  assert.equal(envelope.codec, 'gzip+base64');
+  assert.equal(envelope.byteLength, payload.length);
+  assert.equal(envelope.payloadSha256, createHash('sha256').update(payload).digest('hex'));
+  const evidence = JSON.parse(payload);
+  assert.equal(evidence.family, 'A');
+  assert.equal(evidence.inputAvailableThrough, null);
+  assert.equal(evidence.coverage.captureFailures, 0);
+  assert.equal(evidence.boards.length, 3);
+  assert.deepEqual(evidence.boards[0].model, observed.inputSnapshot.forecasts.A.model, 'observation binds the exact invocation hash');
+  assert.ok(evidence.boards.every(board => board.prefilterBoardObserved && board.quotesSupplied === 3));
+  const [book1, book2] = evidence.boards.filter(board => board.kind === 'bookmaker');
+  assert.ok(book1.rows.every(row => row.quote.bookmaker === 'First book'));
+  assert.ok(book2.rows.every(row => row.quote.bookmaker === 'Second book'));
+  assert.notEqual(book1.rows.find(row => row.selection === 'homeWin').probabilities.marketNoVig,
+    book2.rows.find(row => row.selection === 'homeWin').probabilities.marketNoVig);
+  assert.ok(evidence.boards.some(board => board.rows.some(row => row.stagePath === 'prefilter_board'
+    && row.probabilities.calibrated !== null && row.probabilities.decision === null)));
+  const quoteRow = book1.rows.find(row => row.selection === 'homeWin');
+  assert.equal(quoteRow.quote.odds, 3.6);
+  assert.ok(quoteRow.probabilities.marketNoVig > 0);
 });

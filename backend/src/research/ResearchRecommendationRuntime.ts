@@ -1,6 +1,7 @@
 import { DatabaseService } from '../db/DatabaseService';
 import type { PredictionService } from '../services/PredictionService';
 import { NightlyAppPredictionService, type RecommendationTuningScope } from './NightlyAppPredictionService';
+import { NightlyAStageCapture, type NightlyACandidateBoard } from './NightlyAStageCapture';
 import { OddsApiService } from '../services/OddsApiService';
 import { AppPredictionOddsService } from '../services/AppPredictionOddsService';
 import { CanonicalRecommendationPacket,
@@ -29,7 +30,8 @@ const admissionMarket = (market: string): AdmissionMarket => market === 'cards_t
 
 type ResearchPreparation = Pick<ResearchRuntime, 'prepareNightly' | 'beginNightlyCohort' | 'getQuotaStatus'>
   & Partial<Pick<ResearchRuntime, 'pinChallengerDeployment'>>;
-type AppPrediction = Pick<PredictionService, 'predict'> & Partial<Pick<NightlyAppPredictionService, 'predictWithTuningScope'>>;
+type AppPrediction = Pick<PredictionService, 'predict'>
+  & Partial<Pick<NightlyAppPredictionService, 'predictWithTuningScope' | 'predictWithBoardObservation'>>;
 type OddsFeed = Pick<OddsApiService, 'getOdds' | 'getQuotaStatus'>;
 type AppOddsFeed = Pick<AppPredictionOddsService, 'load' | 'getQuotaStatus'>;
 const finiteProbability = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0 && value < 1;
@@ -48,14 +50,17 @@ export class ResearchRecommendationRuntime {
   private readonly paperMode: boolean;
   private readonly fundedMode: boolean;
   private readonly dynamicMode: boolean;
+  private readonly captureNightlyAStages: boolean;
   constructor(private readonly db: DatabaseService, options: { clock?: () => Date; researchRuntime?: ResearchPreparation;
     predictionService?: AppPrediction; odds?: OddsFeed; appOdds?: AppOddsFeed;
     deploymentC?: ChallengerExecutionState; fixtureAdmission?: FixtureAdmissionCheck;
-    requireExistingCalibration?: boolean; allowChampionRollback?: boolean; collectChallengerForecasts?: boolean; paperMode?: boolean; fundedMode?: boolean; dynamicMode?: boolean } = {}) {
+    requireExistingCalibration?: boolean; allowChampionRollback?: boolean; collectChallengerForecasts?: boolean; paperMode?: boolean;
+    fundedMode?: boolean; dynamicMode?: boolean; captureNightlyAStages?: boolean } = {}) {
     this.clock = options.clock ?? (() => new Date());
     if ([options.paperMode, options.fundedMode, options.dynamicMode].filter(Boolean).length > 1) throw new Error('Conflicting recommendation accounting modes');
     this.fundedMode = options.fundedMode === true;
     this.dynamicMode = options.dynamicMode === true;
+    this.captureNightlyAStages = options.captureNightlyAStages ?? process.env.MODEL_A_NIGHTLY_STAGE_CAPTURE_ENABLED === 'true';
     this.paperMode = options.paperMode === true || this.fundedMode || this.dynamicMode;
     this.deploymentC = options.deploymentC ?? fallbackChallengerState();
     this.executionPolicy = this.dynamicMode ? dynamicFundedExecutionPolicy(this.deploymentC) : this.fundedMode ? fundedExecutionPolicy(this.deploymentC) : this.paperMode ? paperExecutionPolicy(this.deploymentC) : challengerExecutionPolicy(this.deploymentC);
@@ -130,6 +135,22 @@ export class ResearchRecommendationRuntime {
     const predict = (...args: Parameters<AppPrediction['predict']>) => this.predictionService.predictWithTuningScope
       ? this.predictionService.predictWithTuningScope(tuningScope, ...args)
       : this.predictionService.predict(...args);
+    const stageCapture = this.captureNightlyAStages && job.preview !== true ? new NightlyAStageCapture(job) : undefined;
+    const predictA = async (kind: 'aggregate' | 'bookmaker', quotes: RecommendationQuote[], sharedOdds: SharedPredictionOdds,
+      ...args: Parameters<AppPrediction['predict']>) => {
+      if (!stageCapture) return predict(...args);
+      let candidateBoard: NightlyACandidateBoard | undefined;
+      try {
+        const result = await (this.predictionService.predictWithBoardObservation
+          ? this.predictionService.predictWithBoardObservation(tuningScope, board => { candidateBoard = board; }, ...args)
+          : predict(...args));
+        stageCapture.observe({ kind, quotes, sharedOdds, asOf: observedAt, inferredAt: this.clock().toISOString(), candidateBoard, result });
+        return result;
+      } catch (error) {
+        stageCapture.failed();
+        throw error;
+      }
+    };
     if (Date.parse(observedAt) >= Date.parse(job.kickoffAt) || Date.parse(observedAt) >= Date.parse(job.windowEndAt)) {
       throw new Error('recommendation_fixture_not_eligible');
     }
@@ -155,7 +176,8 @@ export class ResearchRecommendationRuntime {
     if (!appFailure && !usableAppQuotes.length) appFailure = 'real_fresh_quotes_unavailable';
     if (!appFailure) {
       try {
-        const prediction = await predict({ homeTeamId: row.home_team_id, awayTeamId: row.away_team_id,
+        const prediction = await predictA('aggregate', usableAppQuotes, sharedOdds,
+          { homeTeamId: row.home_team_id, awayTeamId: row.away_team_id,
           matchId: job.matchId, competition: row.competition, season: row.season },
         { asOf: observedAt, recordAudit: false, sharedOdds, prospectiveOrigin: 'shared_ac',
           ...(this.paperMode ? { suppressProspective: true } : {}) });
@@ -310,7 +332,8 @@ export class ResearchRecommendationRuntime {
           odds: Object.fromEntries(Object.entries(sheet.sharedOdds.odds).filter(([key]) => keys.has(key))),
           bookmakerBySelection: Object.fromEntries(Object.entries(sheet.sharedOdds.bookmakerBySelection).filter(([key]) => keys.has(key))) };
         if (!Object.keys(shared.odds).length) continue;
-        const result = await predict({ homeTeamId: row.home_team_id, awayTeamId: row.away_team_id,
+        const result = await predictA('bookmaker', eligible, shared,
+          { homeTeamId: row.home_team_id, awayTeamId: row.away_team_id,
           matchId: job.matchId, competition: row.competition, season: row.season },
         { asOf: observedAt, recordAudit: false, sharedOdds: shared, prospectiveOrigin: 'shared_ac', suppressProspective: true });
         const packet = result.canonicalRecommendation;
@@ -447,6 +470,8 @@ export class ResearchRecommendationRuntime {
         quoteSnapshots: { A: [...usableAppQuotes, ...paperQuotes], C: teamMarketsC ? [...usableCQuotes, ...paperQuotes] : quotes }, match: metadata?.match ?? { matchId: job.matchId,
         competition: row.competition, kickoffAt: row.date, homeTeamName: row.home_team_name, awayTeamName: row.away_team_name },
       metadata: { ...metadata, policy: this.executionPolicy,
+        ...(stageCapture ? { nightlyAStages: stageCapture.envelope(finalObservedAt, appInput?.quotes.length ?? 0,
+          appInput?.sheets?.length ?? 0, appInput?.metadata?.providerEventId) } : {}),
         ...(admission ? { sourceAdmission: admission } : {}),
         ...(challengerErrors.length ? { challengerErrors } : {}),
         ...(this.deploymentC.source !== 'fallback' ? { deploymentC: this.deploymentC } : {}),

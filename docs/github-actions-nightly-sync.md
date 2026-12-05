@@ -981,6 +981,34 @@ Non riattivare `AUTO_BET_*` o il worker T−15. Preservare ledger, input,
 snapshot, versioni e migrazioni; usare soltanto rollback di codice compatibili
 con lo schema e [backup verificati](operations/turso-backup.md).
 
+## Osservazione delle probabilità A nella Nightly
+
+La variabile repository `MODEL_A_NIGHTLY_STAGE_CAPTURE_ENABLED` abilita la raccolta diagnostica nel percorso A della Nightly. Il valore predefinito è `false`. L'attivazione richiede la pubblicazione del codice, la verifica della CI e l'autorizzazione ad aumentare il contenuto degli snapshot sul database di destinazione. Il workflow scientifico A conserva i propri gate e il proprio protocollo.
+
+L'unità osservata è un'offerta per partita, selezione, linea e bookmaker, nella scheda prezzi effettivamente elaborata da A. La cattura riusa la previsione e i prezzi della stessa esecuzione. La lista dei consigli classificati o delle puntate registrate copre soltanto una parte di queste offerte. Per misurare la calibrazione occorre conservare anche le righe scartate, gli stadi mancanti e i motivi di esclusione. Una partita fermata prima dell'inferenza rimane nel conteggio di copertura del run.
+
+Il primo stadio del packet canonico chiamato `raw` ha già incorporato contesto ed ensemble. La probabilità del solo modello generativo richiede un'evidenza distinta. Il percorso che produce le opportunità consigliate e la tabella completa dei candidati possono usare input di calibrazione diversi. Confrontare gli stadi della stessa riga e dello stesso percorso. Per il riferimento di mercato servono prezzi simultanei dello stesso bookmaker su esiti complementari; un prezzo singolo, una quota sintetica e le tre doppie chance sovrapposte non permettono quella normalizzazione. Rimborsi e payout parziali richiedono un contratto di valutazione specifico.
+
+Per una prima raccolta autorizzata, registrare prima della partita SHA, versione A, run, mercati, intervallo UTC e fonte attesa degli esiti. Controllare sul primo run dimensione aggiunta per snapshot, durata, numero di schede, copertura e astensioni, insieme alla normale riuscita del commit della Nightly. Per fermare le osservazioni future riportare la sola variabile a `false`. Le evidenze già archiviate restano leggibili. La data di registrazione dello snapshot prova quando il sistema lo ha osservato. Se la disponibilità degli input storici al momento della previsione rimane sconosciuta, i risultati hanno valore diagnostico.
+
+La Nightly inserisce la sola evidenza opzionale in `research_execution_inputs.snapshot_json`, sotto `metadata.nightlyAStages`, prima di calcolare l'hash consueto. L'export verifica integrità, identità della partita e cronologia. Conservare il numero di fixture prive di cattura e dei passaggi incompleti insieme alle metriche. Per il confronto primario preferire le schede dei singoli bookmaker e contare una sola volta una stessa offerta ripetuta. La frequenza osservata e le metriche di ogni coppia di stadi devono usare gli stessi esiti binari; riportare il numero di partite oltre al numero di prezzi.
+
+Da un checkout compilato, con `TURSO_DATABASE_URL` e `TURSO_WATCHDOG_READONLY_TOKEN` nell'ambiente, sostituire i segnaposto e scegliere file locali nuovi. Il primo comando usa soltanto gli esiti finali Understat con evidenza bloccata e verificata. Tiri e cartellini possono essere osservati prima della partita; questa esportazione dei risultati permette di valutare solo i contratti risolvibili dal punteggio finale.
+
+```powershell
+node backend/scripts/model-a-nightly-shadow-export.js audit --run-id "<run-id>" --cutoff "<UTC>" --result-source understat --out audit-input.json
+node backend/scripts/model-a-nightly-stage-audit.js --input audit-input.json --out audit-report.json --cutoff "<UTC>" --mode technical --result-source understat
+```
+
+Per analizzare più settimane, passare più opzioni `--input` con la stessa fonte e un cutoff comune. L'evaluator confronta Brier, log loss e frequenza osservata per mercato, decile di probabilità e classe di confidence, compresa la classe mancante. L'esecuzione `strict` esclude tutti i pacchetti di questa versione perché manca una prova indipendente di `inputAvailableThrough`. Per omessa cattura, errore di serializzazione o superamento del limite tecnico di 16 MiB dell'osservazione, controllare il riepilogo di copertura prima di interpretare i denominatori.
+
+Il classificatore shadow precedente accetta solo candidati classificati e privi di esito. Quando il run ha già archiviato la decisione, si può preparare il suo input con il comando seguente. Il runner locale congelato richiede anche il benchmark e lo storico verificati, una partita ancora da iniziare e una quota aggiornata negli ultimi cinque minuti al momento della ricevuta. I passaggi scartati restano nell'export diagnostico. Se la Nightly termina tardi, il classificatore perde quella finestra. La cattura degli stadi conserva invece il timestamp dell'elaborazione effettiva. Un calcolo postumo della nuova classe non vale come previsione prospettica.
+
+```powershell
+node backend/scripts/model-a-nightly-shadow-export.js candidates --run-id "<run-id>" --out candidates.json
+python -B artifacts/a-confidence-shadow/shadow.py --candidates candidates.json
+```
+
 ## Preflight del target Modello A senza scritture
 
 Il workflow `model-a-target-preflight.yml` si avvia solo manualmente con `expected_host_sha256` e stagione YYYY/YYYY. Usa URL canonico, token Turso dedicato di sola lettura (senza fallback al token operativo), chiave FDO del runner e mapping revisionato già configurato, verifica l'impronta dell'hostname prima dell'accesso e invia soltanto SELECT fissi. Non importa il bootstrap applicativo, non applica schema e non attiva collector/recorder. Confrontare privatamente la medesima impronta dal processo Hostless e dal target locale; non stampare URL o token.
