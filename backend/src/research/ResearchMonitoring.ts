@@ -3,6 +3,7 @@ import type { DatabaseService } from '../db/DatabaseService';
 import { researchHash } from './ResearchStore';
 import { paperSelectionKey } from './PaperBetSelections';
 import { isFundedPolicy, isDynamicFundedPolicy } from './ResearchRecommendationPolicy';
+import { NIGHTLY_QUOTE_CHECK_VERSION, RECOMMENDATION_QUOTE_MAX_AGE_MS } from './ResearchRecommendationStore';
 
 type Row = Record<string, any>;
 export type ResearchIncident = { key: string; title: string; message: string; details?: Row };
@@ -63,6 +64,7 @@ async function inspectAutomaticAccounting(client: Pick<Client, 'execute'>, prefi
       d.action AS authorized_action,d.snapshot_json AS authorized_snapshot,d.origin_decision_id AS authorized_origin,
       d.input_id AS authorized_input,d.portfolio_id AS authorized_portfolio,i.id AS execution_input_id,
       i.origin_input_id AS execution_origin,i.input_hash AS execution_input_hash,i.snapshot_json AS execution_snapshot,
+      i.captured_at AS execution_input_captured_at,j.claimed_at AS authorized_claimed_at,
       j.match_id AS authorized_match,j.policy_hash AS authorized_policy,p.version AS policy_version,p.descriptor_json AS policy_descriptor,
       origin.id AS scientific_origin,origin.input_id AS scientific_input,origin.family AS scientific_family,origin.portfolio_id AS scientific_portfolio
       FROM research_execution_decisions d LEFT JOIN research_execution_inputs i ON i.id=d.input_id
@@ -141,10 +143,17 @@ async function inspectAutomaticAccounting(client: Pick<Client, 'execute'>, prefi
       || researchHash(snapshot.probabilityConfiguration) !== snapshot.probabilityConfigurationHash
       || snapshot.probabilityConfigurationHash !== parent.probabilityConfigurationHash) failures.push(`${id}:evidence`);
     const placed = Date.parse(String(row.placed_at)), observed = Date.parse(String(input?.observedAt)), kickoff = Date.parse(String(snapshot?.kickoffAt));
-    if (![placed, observed, kickoff].every(Number.isFinite) || observed > placed || placed >= kickoff
+    const storedCheck = parent?.quoteCheck;
+    const checkedAt = storedCheck === undefined ? placed : Date.parse(String(storedCheck?.checkedAt));
+    const validCheck = storedCheck === undefined ? snapshot?.quoteCheck === undefined
+      : storedCheck?.version === NIGHTLY_QUOTE_CHECK_VERSION && storedCheck.checkedAt === row.execution_input_captured_at
+        && researchHash(storedCheck) === researchHash(snapshot?.quoteCheck ?? null)
+        && Date.parse(String(row.authorized_claimed_at)) <= observed;
+    if (!validCheck || ![placed, observed, kickoff, checkedAt].every(Number.isFinite)
+      || observed > checkedAt || checkedAt > placed || placed >= kickoff
       || ![quote?.capturedAt, quote?.updatedAt].every(value => {
         const at = typeof value === 'string' && /(?:z|[+-]\d{2}:\d{2})$/i.test(value) ? Date.parse(value) : NaN;
-        return Number.isFinite(at) && at <= observed && at < kickoff && placed - at <= 300000;
+        return Number.isFinite(at) && at <= observed && at < kickoff && checkedAt - at <= RECOMMENDATION_QUOTE_MAX_AGE_MS;
       }) || !authorization?.quoteHashes.has(quote ? researchHash(quote) : '')) failures.push(`${id}:quote_evidence`);
   }
   for (const row of settlements.rows) {

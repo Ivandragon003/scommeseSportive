@@ -15,13 +15,16 @@ import { listFundedBetViews } from './FundedModelBetLedger';
 import { allocateConfidenceStakes } from './ConfidenceStake';
 import { allocateDynamicStakes } from './DynamicModelStake';
 import { listDynamicBetViews } from './DynamicModelBetLedger';
-import { recoverableReasonPair, recoveryAllowedReasons, recoveryZeroStake } from './ResearchRecommendationRecovery';
+import { commitQuoteExpiryPair, commitQuoteRecoveryReady, quoteExpiredAtCommit, recoverableReasonPair,
+  recoveryAllowedReasons, recoveryZeroStake } from './ResearchRecommendationRecovery';
 export type { PaperSelection } from './PaperModelBetLedger';
 
 export type RecommendationPolicyDescriptor = { version: string; [key: string]: any };
+export const NIGHTLY_QUOTE_CHECK_VERSION = 'nightly-preparation-v1';
+export const RECOMMENDATION_QUOTE_MAX_AGE_MS = 300000;
 export const VIRTUAL_RECOMMENDATION_POLICY: RecommendationPolicyDescriptor = {
   version: 'virtual-recommendation-v2', virtualOnly: true, stakeModeA: 'RECOMMENDED_PERCENT',
-  stakeModeC: 'FIXED_ONE_PERCENT', maxExposureFraction: .05, quoteMaxAgeMs: 300000,
+  stakeModeC: 'FIXED_ONE_PERCENT', maxExposureFraction: .05, quoteMaxAgeMs: RECOMMENDATION_QUOTE_MAX_AGE_MS,
   independentCalibrationRequired: false, maxBetsPerMatchPerFamily: 1,
 };
 export type RecommendationClaim = {
@@ -46,6 +49,19 @@ export type RecommendationCommit = {
   jobId: string; leaseToken: string; originInputId: string;
   inputSnapshot: Record<string, any>; decisions: RecommendationDecision[];
 };
+
+type DecisionPlan = {
+  item: RecommendationCommit; job: any; inputId: string; decision: RecommendationDecision; policy: any;
+  quoteCheckedAt?: number;
+};
+
+function freezePacket<T>(value: T): T {
+  if (value !== null && typeof value === 'object') {
+    for (const child of Object.values(value)) freezePacket(child);
+    Object.freeze(value);
+  }
+  return value;
+}
 
 /** Only a kickoff-capped lease still held by this exact owner is an ordinary expiry. */
 class ExecutionMatchStarted extends Error {
@@ -90,6 +106,7 @@ type RecoveryLookup = { matchId: string; excludedJobId: string; currentSnapshot?
 export class ResearchRecommendationStore {
   private readonly clock: () => Date;
   private readonly research: ResearchStore;
+  private readonly stagedQuoteChecks = new WeakMap<RecommendationCommit, number>();
   private guards: Promise<void> | undefined;
   private schemaPresent: boolean | undefined;
   private cancellationSchemaPresent: boolean | undefined;
@@ -240,7 +257,7 @@ export class ResearchRecommendationStore {
     if (isDynamicFundedPolicy(base) && (recovery.reason !== 'retry_technical_failure'
       || researchHash(recovery.allowedReasons ?? null) !== researchHash(recoveryAllowedReasons(base, recovery.sources))
       || recovery.sources.some((source: any) => !source?.reasons || !recoverableReasonPair(base, source.reasons)))) {
-      throw new Error('Invalid dynamic calibration recovery policy');
+      throw new Error('Invalid dynamic technical recovery policy');
     }
     const matchIds = recovery.sources.map((source: any) => source?.matchId);
     if (matchIds.some((id: any) => typeof id !== 'string' || !id.trim()) || new Set(matchIds).size !== matchIds.length
@@ -269,7 +286,7 @@ export class ResearchRecommendationStore {
       const group = sources.slice(offset, offset + 20);
       const statements = group.flatMap((source: any) => [
         { sql: `SELECT j.*,i.id AS source_input_id,i.origin_input_id,i.input_hash,i.decisions_hash,i.snapshot_json,
-            i.kickoff_at AS source_input_kickoff_at FROM research_execution_jobs j
+            i.kickoff_at AS source_input_kickoff_at,i.captured_at AS source_input_captured_at FROM research_execution_jobs j
             LEFT JOIN research_execution_inputs i ON i.job_id=j.id AND i.id=? WHERE j.id=?`, args: [source.sourceInputId,source.sourceJobId] },
         { sql: 'SELECT * FROM research_execution_decisions WHERE input_id=? ORDER BY family,id', args: [source.sourceInputId] },
         { sql: `SELECT d.id,d.family,d.portfolio_id,j.match_id FROM research_decisions d
@@ -315,7 +332,7 @@ export class ResearchRecommendationStore {
   private recoveryAdmissionReason(evidence: RecoveryEvidence | undefined, cutoff: number | null, recovery: any, fixture: {
     matchId: string; kickoffAt: string; windowEndAt: string; originInputId?: string;
     originDecisionIds?: Record<string, string>;
-  }, now: number): string | null {
+  }, now: number, current?: RecommendationCommit): string | null {
     if (!recovery) return null;
     const source = recovery.sources.find((entry: any) => entry.matchId === fixture.matchId);
     if (source && cutoff !== null && (!evidence?.original || predatesChallengerReset(evidence.original.createdAt, cutoff))) {
@@ -342,6 +359,10 @@ export class ResearchRecommendationStore {
       if (!source.calendarReceipt || researchHash(receipt) !== researchHash(source.calendarReceipt)
         || !calendarExpiredDuringRun(original.snapshot, original.windowStartAt, receipt)) throw new Error('Technical recovery calendar expiry not verified');
     }
+    const commitQuoteExpiry = commitQuoteExpiryPair(source.reasons);
+    if (commitQuoteExpiry && (source.sourceInputCapturedAt !== original.sourceInputCapturedAt
+      || !(Date.parse(original.claimedAt) <= Date.parse(original.snapshot.observedAt))
+      || Date.parse(original.sourceInputCapturedAt) > now)) throw new Error('Technical recovery source quote timestamps mismatch');
     if (!evidence) throw new Error('Technical recovery source missing');
     const { sourceDecisions, origins, siblings } = evidence;
     if (sourceDecisions.length !== 2 || sourceDecisions.map((decision) => decision.family).join(',') !== 'A,C'
@@ -358,8 +379,14 @@ export class ResearchRecommendationStore {
         || decision.portfolioId !== origin.portfolioId || decision.action !== 'ABSTAIN'
         || !recoverableReasonPair(recovery.parentPolicy, source.reasons)
         || decision.reason !== source.reasons?.[decision.family] || decision.snapshot?.action !== 'ABSTAIN'
-        || !recoveryZeroStake(recovery.parentPolicy, decision.snapshot) || decision.snapshot?.recommended !== false || decision.snapshot?.validated !== false) {
+        || !recoveryZeroStake(recovery.parentPolicy, decision.snapshot)
+        || !commitQuoteExpiry && (decision.snapshot?.recommended !== false || decision.snapshot?.validated !== false)) {
         throw new Error('Technical recovery source must preserve paired technical abstentions');
+      }
+      if (commitQuoteExpiry && (decision.snapshot.reason !== decision.reason
+        || !quoteExpiredAtCommit(original.snapshot, original.sourceInputCapturedAt, fixture.kickoffAt,
+          recovery.parentPolicy, decision.family, decision.snapshot))) {
+        throw new Error('Technical recovery commit quote expiry not verified');
       }
     }
     let active = false;
@@ -378,6 +405,16 @@ export class ResearchRecommendationStore {
     }
     if (active) return 'prior_recovery_in_progress';
     if (evidence.existingBet) return 'existing_bet_preserved';
+    if (commitQuoteExpiry && current) {
+      const snapshot = current.inputSnapshot, binding = snapshot.metadata?.technicalRecovery;
+      if (snapshot.match?.matchId !== fixture.matchId || iso(snapshot.match?.kickoffAt) !== iso(fixture.kickoffAt)
+        || binding?.protocol !== RECOVERY_PROTOCOL || binding.parentPolicyHash !== recovery.parentPolicyHash
+        || researchHash(binding.source ?? null) !== researchHash(source)
+        || !commitQuoteRecoveryReady(snapshot, current.decisions, original.sourceInputCapturedAt,
+          this.stagedQuoteChecks.get(current) ?? now, recovery.parentPolicy)) {
+        throw new Error('Technical recovery requires fresh verified provider quotes');
+      }
+    }
     return null;
   }
 
@@ -468,14 +505,22 @@ export class ResearchRecommendationStore {
     if (now < Date.parse(job.windowStartAt) || now >= Date.parse(job.windowEndAt) || now >= Date.parse(job.kickoffAt)) throw new Error('Execution commit window closed');
   }
 
-  private quoteReason(quote: any, observed: number, now: number, kickoff: number, family: ResearchFamily = 'C', marketPolicy?: string): string | null {
+  /** Capture the exact packet as it leaves fixture preparation, using the store's clock. */
+  stagePreparedFixture(item: RecommendationCommit): RecommendationCommit {
+    const staged = freezePacket(JSON.parse(researchJson(item)) as RecommendationCommit);
+    this.stagedQuoteChecks.set(staged, this.clock().getTime());
+    return staged;
+  }
+
+  private quoteReason(quote: any, observed: number, checkedAt: number, kickoff: number, family: ResearchFamily = 'C', marketPolicy?: string): string | null {
     if (!quote || quote.source !== 'odds_api' || quote.usedSyntheticOdds === true || quote.timestampEvidence === 'observed_snapshot'
       || quote.priceType !== 'prematch' || !String(quote.bookmaker ?? '').trim() || !Number.isFinite(quote.odds) || quote.odds <= 1) return 'real_fresh_quote_required';
     if (family === 'A' || isChallengerTeamMarketPolicy(marketPolicy) ? !appQuoteSettlementSupported(quote)
       : settleGoalQuote(quote, 0, 0).status === 'UNRESOLVED') return 'market_settlement_not_supported';
     for (const value of [quote.capturedAt, quote.updatedAt]) {
       const time = typeof value === 'string' && /(?:z|[+-]\d{2}:\d{2})$/i.test(value) ? Date.parse(value) : NaN;
-      if (!Number.isFinite(time) || time > observed || time > now || time >= kickoff || now - time > 300000 || observed - time > 300000) return 'real_fresh_quote_required';
+      if (!Number.isFinite(time) || time > observed || time > checkedAt || time >= kickoff
+        || checkedAt - time > RECOMMENDATION_QUOTE_MAX_AGE_MS || observed - time > RECOMMENDATION_QUOTE_MAX_AGE_MS) return 'real_fresh_quote_required';
     }
     return null;
   }
@@ -522,10 +567,9 @@ export class ResearchRecommendationStore {
     });
   }
 
-  private async commitPaperDecision(tx: Executor, plan: {
-    item: RecommendationCommit; job: any; inputId: string; decision: RecommendationDecision; policy: any;
-  }, hasSharedQuote: (quote: any) => boolean, options: { validateOnly?: boolean; fundedAllocations?: Map<string, any> } = {}): Promise<{ decision: any; bets: any[]; quotes: any[]; candidates?: PaperSelection[] }> {
-    const { item, job, inputId, decision, policy } = plan, portfolioId = `shadow_${decision.family}`;
+  private async commitPaperDecision(tx: Executor, plan: DecisionPlan, hasSharedQuote: (quote: any) => boolean,
+    options: { validateOnly?: boolean; fundedAllocations?: Map<string, any> } = {}): Promise<{ decision: any; bets: any[]; quotes: any[]; candidates?: PaperSelection[] }> {
+    const { item, job, inputId, decision, policy, quoteCheckedAt } = plan, portfolioId = `shadow_${decision.family}`;
     const dynamic = isDynamicFundedPolicy(policy.descriptor), funded = isFundedPolicy(policy.descriptor) || dynamic;
     const observed = Date.parse(item.inputSnapshot.observedAt), at = this.clock().getTime();
     let reason: string | null = decision.action === 'ABSTAIN' ? decision.reason ?? 'model_abstained' : decision.reason ?? null;
@@ -555,7 +599,8 @@ export class ResearchRecommendationStore {
       if (!child || typeof child !== 'object' || !child.quote) {
         rejected.push({ selection: child?.selection ?? null, reason: 'selection_quote_mismatch' }); continue;
       }
-      const quote = child.quote, quoteReason = this.quoteReason(quote, observed, at, Date.parse(job.kickoffAt), decision.family, policy.descriptor.familyC?.marketPolicyVersion);
+      const quote = child.quote, quoteReason = this.quoteReason(quote, observed, quoteCheckedAt ?? at,
+        Date.parse(job.kickoffAt), decision.family, policy.descriptor.familyC?.marketPolicyVersion);
       if (quoteReason) reject(quoteReason);
       if (!Number.isSafeInteger(Math.round(100 * quote.odds))) reject('invalid_paper_return');
       if (child.modelVersion !== undefined && child.modelVersion !== decision.modelVersion) reject('policy_model_version_mismatch');
@@ -639,7 +684,8 @@ export class ResearchRecommendationStore {
         totalStakeUnits: action === 'BET' ? selected.length : 0 }), selections: action === 'BET' ? selected : [], rejectedSelections: rejected,
       policyHash: job.policyHash, policyVersion: policy.version, runId: job.runId, matchId: job.matchId,
       kickoffAt: job.kickoffAt, portfolioId, originDecisionId: decision.originDecisionId, effectiveExecutionDecisionId: id,
-      originInputId: item.originInputId, inputId, inputHash: researchHash(item.inputSnapshot) };
+      originInputId: item.originInputId, inputId, inputHash: researchHash(item.inputSnapshot),
+      quoteCheck: quoteCheckedAt === undefined ? undefined : { version: NIGHTLY_QUOTE_CHECK_VERSION, checkedAt: iso(quoteCheckedAt) } };
     await tx.execute({ sql: `INSERT INTO research_execution_decisions(id,input_id,origin_decision_id,family,model_version,portfolio_id,action,market,selection,reason,snapshot_json,created_at)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, args: [id, inputId, decision.originDecisionId, decision.family, decision.modelVersion, portfolioId,
       action, selected[0]?.market ?? decision.market ?? '', selected[0]?.selection ?? decision.selection ?? null, reason, researchJson(evidence), createdAt] });
@@ -648,7 +694,7 @@ export class ResearchRecommendationStore {
       this.assertLease(job, item.leaseToken, this.clock().getTime());
       if (funded) {
         const betId = `${dynamic ? 'dynamic' : 'funded'}:${randomUUID()}`, snapshot = { ...evidence, ...child, modelVersion: decision.modelVersion,
-          selections: undefined, rejectedSelections: undefined };
+          selections: undefined, rejectedSelections: undefined, quoteCheck: evidence.quoteCheck };
         if (dynamic) await tx.execute({ sql: `INSERT INTO dynamic_model_bets
           (id,execution_decision_id,origin_decision_id,input_id,policy_hash,portfolio_id,family,match_id,model_version,market,selection,selection_key,odds,stake_cents,stake_percent,stake_basis_points,base_equity_cents,confidence,snapshot_json,placed_at)
           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args: [betId,id,decision.originDecisionId,inputId,job.policyHash,portfolioId,decision.family,job.matchId,
@@ -666,7 +712,8 @@ export class ResearchRecommendationStore {
         continue;
       }
       const betId = `paper:${randomUUID()}`, snapshot = { ...evidence, ...child, modelVersion: decision.modelVersion,
-        stakeCents: 100, stakeUnits: 1, totalStakeUnits: 1, selections: undefined, rejectedSelections: undefined };
+        stakeCents: 100, stakeUnits: 1, totalStakeUnits: 1, selections: undefined, rejectedSelections: undefined,
+        quoteCheck: evidence.quoteCheck };
       await tx.execute({ sql: `INSERT INTO paper_model_bets
         (id,execution_decision_id,origin_decision_id,input_id,policy_hash,family,match_id,model_version,market,selection,selection_key,odds,stake_cents,snapshot_json,placed_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,100,?,?)`, args: [betId, id, decision.originDecisionId, inputId, job.policyHash, decision.family,
@@ -803,7 +850,8 @@ export class ResearchRecommendationStore {
     if (new Set(prepared.map((item) => item.jobId)).size !== prepared.length) throw new Error('Duplicate execution job in batch');
     await this.ensureGuards();
     const calendarExpiries: number[] = [];
-    const finalChecks: Array<{ job: any; token: string; quote?: any; observed: number; family?: ResearchFamily; marketPolicy?: string }> = [];
+    const finalChecks: Array<{ job: any; token: string; quote?: any; observed: number; quoteCheckedAt?: number;
+      family?: ResearchFamily; marketPolicy?: string }> = [];
     return this.research.runResearchTransaction(async (transaction) => {
       // A retry starts with fresh atomic validation and no checks from the rolled-back attempt.
       calendarExpiries.length = 0;
@@ -813,7 +861,7 @@ export class ResearchRecommendationStore {
       const bulk = await this.preparePaperBatch(transaction, prepared);
       const tx: Executor = bulk?.executor ?? transaction;
       const decisions: any[] = [], bets: any[] = [], completedJobs: any[] = [];
-      const plans: Array<{ item: RecommendationCommit; job: any; inputId: string; decision: RecommendationDecision; policy: any }> = [];
+      const plans: DecisionPlan[] = [];
       const recoveryContexts = new Map<string, any>();
       const bulkEvidence = new Map<string, RecoveryEvidence>();
       if (bulk) {
@@ -860,7 +908,7 @@ export class ResearchRecommendationStore {
           [{ matchId: job.matchId, excludedJobId: job.id, currentSnapshot: item.inputSnapshot }])).get(job.matchId) : undefined;
         const recoveryReason = this.recoveryAdmissionReason(evidence, cutoff, context,
           { ...job, originInputId: item.originInputId,
-            originDecisionIds: Object.fromEntries(ordered.map((decision) => [decision.family, decision.originDecisionId])) }, at);
+            originDecisionIds: Object.fromEntries(ordered.map((decision) => [decision.family, decision.originDecisionId])) }, at, item);
         if (recoveryReason) throw new Error(`Technical recovery commit rejected: ${recoveryReason}`);
         const source = recoveryContexts.get(job.policyHash)?.sources.find((s: any) => s.matchId === job.matchId);
         if (staleCalendarPair(source?.reasons)) {
@@ -879,14 +927,18 @@ export class ResearchRecommendationStore {
         }
         const observed = Date.parse(iso(item.inputSnapshot?.observedAt));
         if (observed > at || observed < Date.parse(job.claimedAt) || observed >= Date.parse(job.kickoffAt)) throw new Error('Execution snapshot must follow claim and precede kickoff');
+        const quoteCheckedAt = this.stagedQuoteChecks.get(item);
+        if (quoteCheckedAt !== undefined && (!Number.isFinite(quoteCheckedAt) || quoteCheckedAt < observed || quoteCheckedAt > at)) {
+          throw new Error('Execution quote check must follow observation and precede commit');
+        }
         if (!Array.isArray(item.inputSnapshot.quotes)) throw new Error('Shared execution quotes required');
         if (item.inputSnapshot.match?.matchId && item.inputSnapshot.match.matchId !== job.matchId) throw new Error('Execution snapshot fixture mismatch');
         if (item.inputSnapshot.metadata?.policy && researchHash(item.inputSnapshot.metadata.policy) !== job.policyHash) throw new Error('Execution snapshot policy mismatch');
         if (item.decisions.length !== 2 || ordered.map((d) => d.family).join(',') !== 'A,C') throw new Error('Paired execution A/C decisions required');
         const inputId = randomUUID();
         await tx.execute({ sql: `INSERT INTO research_execution_inputs(id,job_id,origin_input_id,input_hash,decisions_hash,snapshot_json,captured_at,kickoff_at) VALUES (?,?,?,?,?,?,?,?)`,
-          args: [inputId, job.id, item.originInputId, inputHash, decisionsHash, researchJson(item.inputSnapshot), iso(at), job.kickoffAt] });
-        for (const decision of ordered) plans.push({ item, job, inputId, decision, policy });
+          args: [inputId, job.id, item.originInputId, inputHash, decisionsHash, researchJson(item.inputSnapshot), iso(quoteCheckedAt ?? at), job.kickoffAt] });
+        for (const decision of ordered) plans.push({ item, job, inputId, decision, policy, quoteCheckedAt });
         finalChecks.push({ job, token: item.leaseToken, observed });
       }
       plans.sort((a, b) => a.decision.family.localeCompare(b.decision.family)
@@ -918,7 +970,7 @@ export class ResearchRecommendationStore {
           : allocateConfidenceStakes(candidates, Number(portfolio.availableCents))) fundedAllocations.set(allocation.key, allocation);
       }
       for (const plan of plans) {
-        const { item, job, decision } = plan, at = this.clock().getTime(); this.assertLease(job, item.leaseToken, at);
+        const { item, job, decision, quoteCheckedAt } = plan, at = this.clock().getTime(); this.assertLease(job, item.leaseToken, at);
         const portfolioId = `shadow_${decision.family}`;
         if (decision.portfolioId && decision.portfolioId !== portfolioId) throw new Error('Execution uses only independent shadow portfolios');
         const origin = await first(tx, 'SELECT id,input_id,family,portfolio_id FROM research_decisions WHERE id=?', [decision.originDecisionId]);
@@ -939,7 +991,8 @@ export class ResearchRecommendationStore {
           }
           const paper = await this.commitPaperDecision(tx, plan, paperQuoteChecks.get(item)!, { fundedAllocations });
           decisions.push(paper.decision); bets.push(...paper.bets);
-          for (const quote of paper.quotes) finalChecks.push({ job, token: item.leaseToken, quote, observed: Date.parse(item.inputSnapshot.observedAt), family: decision.family, marketPolicy: plan.policy.descriptor.familyC?.marketPolicyVersion });
+          for (const quote of paper.quotes) finalChecks.push({ job, token: item.leaseToken, quote, quoteCheckedAt,
+            observed: Date.parse(item.inputSnapshot.observedAt), family: decision.family, marketPolicy: plan.policy.descriptor.familyC?.marketPolicyVersion });
           continue;
         }
         const portfolio = await first(tx, `SELECT p.id,COALESCE(SUM(l.available_delta_cents),0) AS available_cents,
@@ -967,7 +1020,7 @@ export class ResearchRecommendationStore {
           abstain('probability_configuration_identity_required');
         }
         const observed = Date.parse(item.inputSnapshot.observedAt), quote = decision.quote;
-        const quoteReason = this.quoteReason(quote, observed, at, Date.parse(job.kickoffAt), decision.family, plan.policy.descriptor.familyC?.marketPolicyVersion); if (quoteReason) abstain(quoteReason);
+        const quoteReason = this.quoteReason(quote, observed, quoteCheckedAt ?? at, Date.parse(job.kickoffAt), decision.family, plan.policy.descriptor.familyC?.marketPolicyVersion); if (quoteReason) abstain(quoteReason);
         if (decision.family === 'C' && isChallengerStatMarket(decision.market ?? '')
           && (!isChallengerTeamMarketPolicy(plan.policy.descriptor.familyC?.marketPolicyVersion)
             || !validCStatEvidence(configuration, decision.qualificationEvidence)
@@ -989,6 +1042,7 @@ export class ResearchRecommendationStore {
           runId: job.runId, matchId: job.matchId, kickoffAt: job.kickoffAt, portfolioId,
           originDecisionId: decision.originDecisionId, effectiveExecutionDecisionId: id, originInputId: item.originInputId,
           inputId: plan.inputId, inputHash: researchHash(item.inputSnapshot), quote: quote ?? null,
+          quoteCheck: quoteCheckedAt === undefined ? undefined : { version: NIGHTLY_QUOTE_CHECK_VERSION, checkedAt: iso(quoteCheckedAt) },
           equityBasisCents: equityBasis.get(portfolioId), stakeMode: decision.family === 'A' ? 'RECOMMENDED_PERCENT' : 'FIXED_ONE_PERCENT',
           stakePercent: percent ?? null, stakeCents: action === 'BET' ? stakeCents : 0,
           ...(!usesCodeMarketEligibility(plan.policy.descriptor.familyC) ? { experimental: market?.state === 'EXPERIMENTAL' } : {}) };
@@ -1006,7 +1060,8 @@ export class ResearchRecommendationStore {
           bets.push({ id: betId, decisionId: decision.originDecisionId, originDecisionId: decision.originDecisionId, executionDecisionId: id,
             effectiveExecutionDecisionId: id, portfolioId, matchId: job.matchId, family: decision.family, modelVersion: decision.modelVersion,
             market: decision.market, selection: decision.selection, odds: quote.odds, stakeCents, snapshot: evidence, placedAt: createdAt, status: 'PENDING' });
-          finalChecks.push({ job, token: item.leaseToken, quote, observed, family: decision.family, marketPolicy: plan.policy.descriptor.familyC?.marketPolicyVersion });
+          finalChecks.push({ job, token: item.leaseToken, quote, observed, quoteCheckedAt,
+            family: decision.family, marketPolicy: plan.policy.descriptor.familyC?.marketPolicyVersion });
         }
       }
       for (const entry of finalChecks) this.assertLease(entry.job, entry.token, this.clock().getTime());
@@ -1020,7 +1075,9 @@ export class ResearchRecommendationStore {
       if (calendarExpiries.some(expiry => this.clock().getTime() >= expiry)) throw new Error('Technical recovery calendar expired before commit');
       for (const entry of finalChecks) {
         const at = this.clock().getTime(); this.assertLease(entry.job, entry.token, at);
-        if (entry.quote && this.quoteReason(entry.quote, entry.observed, at, Date.parse(entry.job.kickoffAt), entry.family, entry.marketPolicy)) throw new Error('Execution quote expired before commit');
+        if (entry.quoteCheckedAt !== undefined && entry.quoteCheckedAt > at) throw new Error('Execution quote check must precede commit');
+        if (entry.quote && this.quoteReason(entry.quote, entry.observed, entry.quoteCheckedAt ?? at,
+          Date.parse(entry.job.kickoffAt), entry.family, entry.marketPolicy)) throw new Error('Execution quote expired before commit');
       }
     }, { retryBusy: true, onRollback: error => {
       if (error instanceof ExecutionMatchStarted) error.rollbackConfirmed = true;

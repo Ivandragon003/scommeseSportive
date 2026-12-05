@@ -1,22 +1,33 @@
 import { CalendarReceipt, calendarExpiredDuringRun, staleCalendarPair, STALE_CALENDAR_REASON } from './CalendarRecoveryEvidence';
+import { paperSelectionKey } from './PaperBetSelections';
 import { researchHash, researchJson } from './ResearchStore';
-import { DYNAMIC_STAKE_MODE, dynamicFundedExecutionPolicy, isDynamicFundedPolicy, VIRTUAL_RECOMMENDATION_POLICY } from './ResearchRecommendationPolicy';
-import type { RecommendationPolicyDescriptor } from './ResearchRecommendationStore';
+import { DYNAMIC_STAKE_MODE, dynamicFundedExecutionPolicy, isDynamicFundedPolicy, recommendationQuoteReason,
+  VIRTUAL_RECOMMENDATION_POLICY } from './ResearchRecommendationPolicy';
+import type { RecommendationDecision, RecommendationPolicyDescriptor } from './ResearchRecommendationStore';
 
 export const TECHNICAL_RECOVERY_REASONS = [
   'odds_credit_budget_exhausted', 'odds_cache_only', 'odds_reset_unconfirmed',
 ] as const;
 const CALIBRATION_RECOVERY_REASONS = ['a_calibration_miss', 'c_calibration_configuration_mismatch'] as const;
+const COMMIT_QUOTE_EXPIRY_REASON = 'real_fresh_quote_required';
+type ReasonPair = { A?: string | null; C?: string | null };
 
-export function recoveryAllowedReasons(policy: RecommendationPolicyDescriptor, sources: Array<{reasons: { A?: string | null; C?: string | null }}> = []): readonly string[] {
-  if (!isDynamicFundedPolicy(policy)) return TECHNICAL_RECOVERY_REASONS;
-  if (!sources.some(source => staleCalendarPair(source.reasons))) return CALIBRATION_RECOVERY_REASONS;
-  return sources.every(source => staleCalendarPair(source.reasons)) ? [STALE_CALENDAR_REASON]
-    : [...CALIBRATION_RECOVERY_REASONS, STALE_CALENDAR_REASON];
+export function commitQuoteExpiryPair(reasons?: ReasonPair): boolean {
+  return reasons?.A === COMMIT_QUOTE_EXPIRY_REASON && reasons.C === COMMIT_QUOTE_EXPIRY_REASON;
 }
 
-export function recoverableReasonPair(policy: RecommendationPolicyDescriptor, reasons: { A?: string | null; C?: string | null }): boolean {
-  if (isDynamicFundedPolicy(policy)) return staleCalendarPair(reasons)
+export function recoveryAllowedReasons(policy: RecommendationPolicyDescriptor, sources: Array<{reasons: ReasonPair}> = []): readonly string[] {
+  if (!isDynamicFundedPolicy(policy)) return TECHNICAL_RECOVERY_REASONS;
+  const dedicatedReasons = [
+    ...(sources.some(source => staleCalendarPair(source.reasons)) ? [STALE_CALENDAR_REASON] : []),
+    ...(sources.some(source => commitQuoteExpiryPair(source.reasons)) ? [COMMIT_QUOTE_EXPIRY_REASON] : []),
+  ];
+  return sources.length && sources.every(source => staleCalendarPair(source.reasons) || commitQuoteExpiryPair(source.reasons))
+    ? dedicatedReasons : [...CALIBRATION_RECOVERY_REASONS, ...dedicatedReasons];
+}
+
+export function recoverableReasonPair(policy: RecommendationPolicyDescriptor, reasons: ReasonPair): boolean {
+  if (isDynamicFundedPolicy(policy)) return staleCalendarPair(reasons) || commitQuoteExpiryPair(reasons)
     || reasons.A === CALIBRATION_RECOVERY_REASONS[0] && reasons.C === CALIBRATION_RECOVERY_REASONS[1];
   const allowed: readonly string[] = TECHNICAL_RECOVERY_REASONS;
   return allowed.includes(reasons.A ?? '') && allowed.includes(reasons.C ?? '');
@@ -61,6 +72,7 @@ export type TechnicalRecoveryRecord = {
 };
 export type TechnicalRecoverySource = {
   calendarReceipt?: CalendarReceipt;
+  sourceInputCapturedAt?: string;
   matchId: string; kickoffAt: string; windowEndAt: string; sourceJobId: string; sourceRunId: string;
   sourceInputId: string; sourceInputHash: string; sourcePreparedDecisionsHash: string;
   sourceDecisionIds: string[]; sourceDecisionSnapshotsHash: string;
@@ -80,6 +92,56 @@ const object = (value: unknown): value is Record<string, any> => !!value && type
 const time = (value: unknown): number => typeof value === 'string' && /(?:z|[+-]\d{2}:\d{2})$/i.test(value)
   ? Date.parse(value) : NaN;
 const copy = <T>(value: T): T => JSON.parse(researchJson(value));
+
+function containsQuote(quotes: unknown, quote: Record<string, any>): boolean {
+  const expected = researchHash(quote);
+  return Array.isArray(quotes) && quotes.some(value => value?.selection === quote.selection
+    && value?.bookmaker === quote.bookmaker && researchHash(value) === expected);
+}
+
+function providerQuote(quote: any): boolean {
+  return object(quote) && quote.timestampEvidence === 'provider_update' && quote.usedSyntheticOdds !== true
+    && id(quote.bookmaker) && id(quote.selection) && Number.isFinite(quote.odds) && quote.odds > 1
+    && [time(quote.capturedAt), time(quote.updatedAt)].every(Number.isFinite);
+}
+
+/** The archived principal was admitted by preparation and lost its freshness before persistence. */
+export function quoteExpiredAtCommit(snapshot: Record<string, any>, capturedAt: string, kickoffAt: string,
+  policy: RecommendationPolicyDescriptor, family: Family, decision: Record<string, any>): boolean {
+  const observed = time(snapshot.observedAt), captured = time(capturedAt), kickoff = time(kickoffAt);
+  const quote = decision.quote, rejected = decision.rejectedSelections;
+  const marketPolicy = policy.familyC?.marketPolicyVersion;
+  return Number.isFinite(observed) && observed < captured && captured < kickoff
+    && decision.recommended === true && decision.validated === true
+    && providerQuote(quote) && decision.selection === quote.selection && decision.market === quote.market
+    && decision.selectionKey === paperSelectionKey(quote)
+    && Array.isArray(rejected) && rejected.length > 0
+    && rejected.every(item => item?.reason === COMMIT_QUOTE_EXPIRY_REASON && id(item.selection))
+    && rejected.some(item => item.selection === quote.selection)
+    && containsQuote(snapshot.quoteSnapshots?.[family], quote) && containsQuote(snapshot.quotes, quote)
+    && recommendationQuoteReason(quote, new Date(observed), family, marketPolicy) === null
+    && recommendationQuoteReason(quote, new Date(captured), family, marketPolicy) === 'quote_stale';
+}
+
+/** A new evaluation may independently abstain, but any offered selection must use newly observed prices. */
+export function commitQuoteRecoveryReady(snapshot: Record<string, any>, decisions: RecommendationDecision[],
+  sourceCapturedAt: string, at: number, policy: RecommendationPolicyDescriptor): boolean {
+  const observed = time(snapshot.observedAt), previous = time(sourceCapturedAt);
+  if (!(previous < observed && observed <= at)) return false;
+  const marketPolicy = policy.familyC?.marketPolicyVersion;
+  const newQuote = (quote: any, family: Family, at: number) => providerQuote(quote)
+    && time(quote.capturedAt) > previous && time(quote.updatedAt) > previous
+    && time(quote.capturedAt) <= observed && time(quote.updatedAt) <= observed
+    && recommendationQuoteReason(quote, new Date(at), family, marketPolicy) === null;
+  return decisions.length === 2 && (['A', 'C'] as const).every(family => {
+    const quotes = snapshot.quoteSnapshots?.[family], decision = decisions.find(item => item.family === family);
+    if (!decision || !Array.isArray(quotes)
+      || !quotes.some(quote => newQuote(quote, family, at) && containsQuote(snapshot.quotes, quote))) return false;
+    return decision.action === 'ABSTAIN' || decision.action === 'BET' && Array.isArray(decision.selections)
+      && decision.selections.length > 0 && decision.selections.every(selection => newQuote(selection?.quote, family, observed)
+        && containsQuote(quotes, selection.quote));
+  });
+}
 
 function currentPolicyReason(policy: RecommendationPolicyDescriptor): string | null {
   if (!object(policy)) return 'unsupported_parent_policy';
@@ -168,6 +230,7 @@ function sourceReason(record: TechnicalRecoveryRecord, parentPolicyHash: string,
   const reasons = { A: ordered[0].reason, C: ordered[1].reason };
   if (staleCalendarPair(reasons) && !calendarExpiredDuringRun(snapshot, job.windowStartAt, record.calendarReceipt)) return 'calendar_expiry_not_verified';
   if (!recoverableReasonPair(policy.descriptor, reasons)) return 'nontechnical_decision_preserved';
+  const commitQuoteExpiry = commitQuoteExpiryPair(reasons);
   for (let index = 0; index < 2; index++) {
     const decision = ordered[index], origin = origins[index], evidence = decision.snapshot;
     if (!id(decision.id) || !id(origin.id) || !id(decision.modelVersion)
@@ -182,7 +245,10 @@ function sourceReason(record: TechnicalRecoveryRecord, parentPolicyHash: string,
       || evidence.originInputId !== originInput.id || evidence.effectiveExecutionDecisionId !== decision.id
       || evidence.inputId !== input.id || evidence.inputHash !== input.inputHash || evidence.policyHash !== parentPolicyHash
       || time(evidence.kickoffAt) !== kickoff || !recoveryZeroStake(policy.descriptor, evidence)
-      || evidence.recommended !== false || evidence.validated !== false) return 'source_decision_snapshot_mismatch';
+      || !commitQuoteExpiry && (evidence.recommended !== false || evidence.validated !== false)) return 'source_decision_snapshot_mismatch';
+    if (commitQuoteExpiry && !quoteExpiredAtCommit(snapshot, input.capturedAt, match.kickoffAt, policy.descriptor, decision.family, evidence)) {
+      return 'commit_quote_expiry_not_verified';
+    }
   }
   return null;
 }
@@ -207,6 +273,7 @@ export function buildRecoveryPlan(records: TechnicalRecoveryRecord[], currentPol
     const reason = (matchCounts.get(matchId) ?? 0) > 1 ? 'duplicate_match_record' : sourceReason(record, parentPolicyHash, at);
     if (reason) { excluded.push({ matchId, reason }); continue; }
     const ordered = [...record.decisions].sort((a, b) => a.family.localeCompare(b.family));
+    const reasons = { A: ordered[0].reason!, C: ordered[1].reason! };
     sources.push({ matchId, kickoffAt: new Date(time(record.match.kickoffAt)).toISOString(),
       windowEndAt: new Date(time(record.job.windowEndAt)).toISOString(), sourceJobId: record.job.id, sourceRunId: record.job.runId,
       sourceInputId: record.input.id, sourceInputHash: record.input.inputHash, sourcePreparedDecisionsHash: record.input.decisionsHash,
@@ -214,8 +281,9 @@ export function buildRecoveryPlan(records: TechnicalRecoveryRecord[], currentPol
       sourceDecisionSnapshotsHash: researchHash(ordered.map(d => ({ id: d.id, snapshot: d.snapshot }))),
       originInputId: record.originInput.id,
       originDecisionIds: { A: ordered[0].originDecisionId, C: ordered[1].originDecisionId },
-      ...(staleCalendarPair({ A: ordered[0].reason, C: ordered[1].reason }) ? { calendarReceipt: record.calendarReceipt! } : {}),
-      reasons: { A: ordered[0].reason!, C: ordered[1].reason! } });
+      ...(staleCalendarPair(reasons) ? { calendarReceipt: record.calendarReceipt! } : {}),
+      ...(commitQuoteExpiryPair(reasons) ? { sourceInputCapturedAt: record.input.capturedAt } : {}),
+      reasons });
   }
   sources.sort((a, b) => a.matchId.localeCompare(b.matchId));
   excluded.sort((a, b) => a.matchId.localeCompare(b.matchId) || a.reason.localeCompare(b.reason));

@@ -194,6 +194,78 @@ test('dynamic recovery funds its fresh selections once and rejects a competing b
   } finally { await f.close(); }
 });
 
+test('commit quote expiry recovery admits only newly captured prices and preserves staged freshness across the cohort', async () => {
+  const { dynamicFundedExecutionPolicy, fallbackChallengerState } = require('../dist/research/ResearchRecommendationPolicy');
+  const { buildRecoveryPlan } = require('../dist/research/ResearchRecommendationRecovery');
+  const { paperSelectionKey } = require('../dist/research/PaperBetSelections');
+  const { loadTechnicalRecoveryRecords } = require('../scripts/recover-recommendation-technical');
+  const f = await setup({ matches: 2 });
+  const date = minutes => new Date(Date.parse(START) + minutes * 60000).toISOString();
+  try {
+    for (const migration of ['028_paper_model_bets.sql', '029_funded_model_bets.sql', '030_dynamic_model_bets.sql']) {
+      await f.client.executeMultiple(readFileSync(join(__dirname, '../migrations', migration), 'utf8'));
+    }
+    await f.client.execute('CREATE TABLE manual_model_bets(id TEXT, family TEXT, match_id TEXT, selection TEXT, market TEXT, snapshot_json TEXT)');
+    const state = { ...fallbackChallengerState(), source: 'adopted', revision: 'deployment-one' };
+    state.deployment.modelVersion = 'C-fixture';
+    const parent = dynamicFundedExecutionPolicy(state);
+    f.policy = await f.execution.registerPolicy(parent);
+    const jobs = (await claim(f, f.fixtures, { leaseMs: 900000 })).jobs;
+    const payload = (job, policy, quotedAt, source) => {
+      const item = prepared(f, job, { quote: { capturedAt: quotedAt, updatedAt: quotedAt, timestampEvidence: 'provider_update' },
+        snapshot: { metadata: { policy, originInputId: job.originInputId, ...(source ? { technicalRecovery: {
+          protocol: policy.recovery.protocol, parentPolicyHash: policy.recovery.parentPolicyHash, source,
+        } } : {}) } } });
+      const [quote] = item.inputSnapshot.quotes;
+      item.inputSnapshot.quoteSnapshots = { A: [quote], C: [quote] };
+      for (const decision of item.decisions) {
+        decision.selectionKey = paperSelectionKey(quote);
+        decision.selections = [{ selection: quote.selection, market: quote.market, selectionKey: decision.selectionKey,
+          probability: .6, ev: .2, confidence: 'MEDIUM', quote, suggestedStakePercent: 1 }];
+      }
+      return item;
+    };
+    f.setTime(date(1));
+    const originals = jobs.map(job => payload(job, parent, START));
+    f.setTime(date(6));
+    const expired = await f.execution.commitBatch(originals);
+    assert.equal(expired.bets.length, 0);
+    assert.equal(expired.decisions.length, 4);
+    assert.ok(expired.decisions.every(decision => decision.action === 'ABSTAIN' && decision.reason === 'real_fresh_quote_required'));
+    const before = json(await f.execution.listDecisions({ fullSnapshot: true }));
+    f.setTime(date(7));
+    const loaded = await loadTechnicalRecoveryRecords(f.client, { sourcePolicyHash: f.policy.hash, day: '2026-10-30', now: f.clock() });
+    const plan = buildRecoveryPlan(loaded.records, parent, f.clock());
+    assert.deepEqual(plan.fixtures, f.fixtures);
+    const forged = structuredClone(plan.policy);
+    forged.recovery.sources[0].sourceInputCapturedAt = date(5);
+    const forgedPolicy = await f.execution.registerPolicy(forged);
+    await assert.rejects(claim(f, f.fixtures, { policyHash: forgedPolicy.hash }), /source quote timestamps mismatch/);
+    await f.execution.registerPolicy(plan.policy);
+    const children = (await claim(f, plan.fixtures, { policyHash: plan.policyHash, runId: 'fresh-quote-recovery',
+      windowStartAt: date(7), leaseMs: 900000 })).jobs;
+    assert.equal(children.length, 2);
+    const source = job => plan.sources.find(source => source.matchId === job.matchId);
+    const replay = payload(children[0], plan.policy, START, source(children[0]));
+    await assert.rejects(f.execution.commitBatch([f.execution.stagePreparedFixture(replay)]), /requires fresh verified provider quotes/);
+    const freshButOldSelection = payload(children[0], plan.policy, date(7), source(children[0]));
+    freshButOldSelection.decisions[0].selections[0].quote = originals[0].inputSnapshot.quotes[0];
+    await assert.rejects(f.execution.commitBatch([f.execution.stagePreparedFixture(freshButOldSelection)]), /requires fresh verified provider quotes/);
+    assert.equal(await count(f.client, 'research_execution_inputs'), 2);
+    assert.equal(json(await f.execution.listDecisions({ fullSnapshot: true })), before);
+    const first = f.execution.stagePreparedFixture(payload(children[0], plan.policy, date(7), source(children[0])));
+    f.setTime(date(13));
+    const second = f.execution.stagePreparedFixture(payload(children[1], plan.policy, date(13), source(children[1])));
+    await assert.rejects(f.execution.commitBatch([structuredClone(first), second]), /requires fresh verified provider quotes/);
+    const result = await f.execution.commitBatch([first, second]);
+    assert.equal(result.bets.length, 4);
+    assert.ok(result.bets.every(bet => bet.snapshot.quote.capturedAt > date(6)));
+    assert.equal(await count(f.client, 'dynamic_model_bets'), 4);
+    assert.equal(json(await f.execution.listDecisions({ runId: RUN, fullSnapshot: true })), before);
+    assert.equal((await claim(f, plan.fixtures, { policyHash: plan.policyHash })).jobs.length, 0);
+  } finally { await f.close(); }
+});
+
 test('calendar recovery commits exactly six requested fixtures out of 26 with independently verified source receipts', async () => {
   const { dynamicFundedExecutionPolicy, fallbackChallengerState } = require('../dist/research/ResearchRecommendationPolicy');
   const { SourceFeedStore } = require('../dist/services/SourceFeedStore');
@@ -1102,5 +1174,29 @@ test('kickoff replan rechecks the original surviving quotes and cannot refresh a
     assert.ok(result.decisions.every(decision => decision.reason === 'real_fresh_quote_required'));
     assert.equal(JSON.stringify(future), frozen);
     assert.equal((await f.research.listLedger()).filter(row => row.event === 'STAKE').length, 0);
+  } finally { await f.close(); }
+});
+
+test('only a packet staged fresh on the store clock keeps its original quotes after waiting', async () => {
+  const f = await setup({ matches: 3 });
+  try {
+    const { jobs } = await claim(f, f.fixtures, { leaseMs: 900000 });
+    const [item, copied, late] = jobs.map(job => prepared(f, job));
+    const staged = f.execution.stagePreparedFixture(item);
+    const forged = JSON.parse(JSON.stringify(f.execution.stagePreparedFixture(copied)));
+    for (const decision of forged.decisions) decision.quoteCheck = { version: 'nightly-preparation-v1', checkedAt: START };
+    item.inputSnapshot.quotes[0].odds = 15;
+    item.decisions[0].quote.odds = 15;
+    assert.equal(staged.inputSnapshot.quotes[0].odds, 2);
+    assert.ok(Object.isFrozen(staged.decisions[0].quote));
+
+    const committedAt = new Date(Date.parse(START) + 360000).toISOString();
+    f.setTime(committedAt);
+    const result = await f.execution.commitBatch([staged, forged, f.execution.stagePreparedFixture(late)], START);
+    assert.deepEqual(result.bets.map(bet => [bet.matchId, bet.odds, bet.placedAt]),
+      [[jobs[0].matchId, 2, committedAt], [jobs[0].matchId, 2, committedAt]]);
+    assert.ok(result.decisions.filter(decision => decision.matchId !== jobs[0].matchId)
+      .every(decision => decision.action === 'ABSTAIN' && decision.reason === 'real_fresh_quote_required'));
+    assert.ok(result.decisions.filter(decision => decision.matchId === jobs[1].matchId).every(decision => decision.quoteCheck === undefined));
   } finally { await f.close(); }
 });

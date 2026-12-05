@@ -283,7 +283,7 @@ export async function runRecommendationNightly(db: RecommendationDb, options: Op
           await finish(job, 'ERROR', codes[0]);
           continue;
         }
-        prepared.push(item);
+        prepared.push(db.recommendations.stagePreparedFixture(item));
       } catch (error) {
         const code = safeOddsFailureCode(error);
         const retryable = code !== null && RETRYABLE_ODDS_REASONS.has(code);
@@ -302,7 +302,8 @@ export async function runRecommendationNightly(db: RecommendationDb, options: Op
     await renewal;
     await renew();
     if (leaseLost) throw new Error('recommendation_lease_lost');
-    // The store rechecks time, shared prices, identity and policy-specific admission in the transaction.
+    // The store checks prices against fixture preparation and verifies kickoff,
+    // current balances and policy admission in the cohort transaction.
     failedStage = 'commit';
     const committed = await db.recommendations.commitBatch(prepared, clock());
     const missedAtCommit = committed.missedJobs?.length ?? 0;

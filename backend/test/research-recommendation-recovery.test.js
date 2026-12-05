@@ -263,6 +263,54 @@ test('funded recovery requires the exact calibration pair, adopted descriptor an
   assert.throws(() => buildRecoveryPlan([], dynamicFundedExecutionPolicy(fallbackChallengerState()), NOW), /parent_execution_configuration_changed/);
 });
 
+test('commit quote expiry requires paired archived recommendations and exact prices that crossed the freshness limit', () => {
+  const { paperSelectionKey } = require(moduleRoot + 'PaperBetSelections');
+  const parent = dynamicFundedExecutionPolicy({ ...fallbackChallengerState(), source: 'adopted', revision: 'deployment-one' });
+  const record = fixture('commit-quote-expiry', parent);
+  const price = { market: '1x2', selection: 'homeWin', side: 'home', odds: 2, source: 'odds_api',
+    bookmaker: 'Fixture bookmaker', priceType: 'prematch', timestampEvidence: 'provider_update', capturedAt: START, updatedAt: START };
+  record.input.capturedAt = '2026-10-31T02:13:00.000Z';
+  record.input.snapshot.quotes = [clone(price)];
+  record.input.snapshot.quoteSnapshots = { A: [clone(price)], C: [clone(price)] };
+  for (const decision of record.decisions) {
+    decisionReason(record, decision.family, 'real_fresh_quote_required');
+    delete decision.snapshot.stakeCents;
+    Object.assign(decision.snapshot, { selections: [], accountingMode: DYNAMIC_STAKE_MODE, stakeMode: DYNAMIC_STAKE_MODE,
+      quote: clone(price), selection: price.selection, market: price.market, selectionKey: paperSelectionKey(price),
+      recommended: true, validated: true, rejectedSelections: [{ selection: price.selection, reason: 'real_fresh_quote_required' }] });
+  }
+  const bindSnapshot = row => {
+    row.input.inputHash = researchHash(row.input.snapshot);
+    for (const decision of row.decisions) decision.snapshot.inputHash = row.input.inputHash;
+    return row;
+  };
+  const plan = buildRecoveryPlan([bindSnapshot(record)], parent, NOW);
+  assert.equal(plan.fixtures.length, 1);
+  assert.equal(plan.sources[0].sourceInputCapturedAt, record.input.capturedAt);
+  assert.deepEqual(plan.policy.recovery.allowedReasons, ['real_fresh_quote_required']);
+  for (const mutate of [
+    row => { row.input.capturedAt = '2026-10-31T02:12:00.000Z'; },
+    row => { row.input.snapshot.observedAt = '2026-10-31T02:12:01.000Z'; },
+    row => { row.input.snapshot.quoteSnapshots.A = []; },
+    row => { row.input.snapshot.quotes = []; },
+    row => { row.decisions[0].snapshot.rejectedSelections.push({ selection: 'draw', reason: 'selection_quote_mismatch' }); },
+    row => { row.decisions[0].snapshot.recommended = false; },
+    row => {
+      const observed = quote => { quote.timestampEvidence = 'observed_snapshot'; };
+      observed(row.input.snapshot.quotes[0]);
+      observed(row.input.snapshot.quoteSnapshots.A[0]);
+      observed(row.decisions[0].snapshot.quote);
+    },
+  ]) {
+    const changed = clone(record); mutate(changed);
+    assert.deepEqual(buildRecoveryPlan([bindSnapshot(changed)], parent, NOW).excluded,
+      [{ matchId: record.match.matchId, reason: 'commit_quote_expiry_not_verified' }]);
+  }
+  const oneSided = clone(record);
+  decisionReason(oneSided, 'A', 'app_no_recommendation');
+  assert.equal(buildRecoveryPlan([oneSided], parent, NOW).excluded[0].reason, 'nontechnical_decision_preserved');
+});
+
 
 test('stale-source recovery requires both families blocked solely by the same calendar that expired during the run', () => {
   const { calendarExpiredDuringRun, calendarRecovered, staleCalendarPair } = require('../dist/research/CalendarRecoveryEvidence');

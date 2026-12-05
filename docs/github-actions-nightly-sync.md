@@ -139,10 +139,9 @@ La preparazione di una prima esecuzione reale richiede, nell'ordine:
    warmup impliciti. La preparazione della cache richiede il relativo opt-in; non rinominare
    la chiave cache per riutilizzare il vecchio profilo. Verificare budget quote
    e reset confermato senza azzerare consumi o inventare nuovi portafogli.
-   `ODDS_API_ACCOUNT_SCOPE` deve identificare lo stesso account della chiave:
-   il default del workflow è `primary`, non il valore configurato su un PC.
-   Non copiare un saldo da uno scope diverso e non dedurre l'identità del
-   secret GitHub dal suo solo nome.
+   Runner e backend devono usare lo stesso registro delle richieste. Se esiste già,
+   conservarne il nome in `ODDS_API_ACCOUNT_SCOPE`. Per una nuova installazione
+   il registro predefinito è `primary`. Il provider comunica i crediti residui.
 6. Solo dopo una prova end-to-end ammissibile, un backup verificato e il consenso
    alle scritture, configurare il secret nel job, autorizzare il piano dati e
    attivare `RESEARCH_NIGHTLY_ENABLED` insieme a
@@ -645,8 +644,9 @@ Per riprendere un'esecuzione ordinaria interrotta, un dispatch manuale può
 indicare in `ordinary_match_ids` un array JSON di ID partita. La diagnostica e
 la registrazione A/C considerano solo quegli incontri, entro la finestra
 ordinaria e con la policy originale. Le decisioni già completate sono
-immutabili. Scegliere incontri prossimi fra loro in gruppi piccoli: quote e
-calendario devono essere ancora validi quando il gruppo viene confermato.
+immutabili. La Nightly controlla le quote alla fine della preparazione
+di ciascun incontro. Al momento della registrazione tutte le partite
+finanziate devono essere ancora ammissibili e precedere il calcio d'inizio.
 Se il capitale disponibile è scarso, la priorità di finanziamento si applica
 alle selezioni del singolo gruppo. Un gruppo mirato non attesta il completamento
 dell'intera giornata e non sostituisce il recupero tecnico delle astensioni
@@ -667,11 +667,13 @@ bookmaker per evitare un'astensione.
 
 Per sostituire una chiave esaurita, verificare separatamente il saldo delle
 due credenziali con il probe gratuito e aggiornare il secret `ODDS_API_KEY`.
-Una rotazione sullo stesso account conserva `ODDS_API_ACCOUNT_SCOPE`; una
-sottoscrizione con quota indipendente richiede invece uno scope distinto e
-stabile, condiviso dai processi che usano quella sottoscrizione. Conservare
-il ledger precedente: cambiare soltanto la chiave lascia attivo il budget
-esaurito del vecchio scope. Verificare il secret effettivo del runner con
+Con una sola integrazione, conservare il registro condiviso dopo la rotazione
+della chiave. Il backend applica il tetto gratuito di 500 crediti senza
+richiedere l'inserimento manuale di un saldo. Se la disponibilità memorizzata
+blocca una richiesta, può verificarla con gli header del provider tramite
+`GET /v4/sports` a costo zero. Le richieste già contabilizzate, le prenotazioni
+concorrenti e gli addebiti incerti continuano a pesare sul tetto locale.
+Verificare il secret effettivo del runner con
 `Odds API Smoke`, input `quota_only=true`, prima del successivo ciclo.
 
 ## Recupero controllato
@@ -712,6 +714,13 @@ richiede una nuova verifica della fonte e conserva le astensioni originali.
 Durante la Nightly, se il calendario scade, il processo richiede al collector
 la stessa competizione e verifica che il contenuto corrisponda a quello
 già importato. Una variazione del calendario richiede un nuovo import.
+Il recupero può inoltre riesaminare una partita in cui entrambi i modelli
+avevano una selezione valida e il registro ha rifiutato entrambe per
+`real_fresh_quote_required`. Il piano verifica negli snapshot originali
+che i prezzi fossero abbastanza recenti alla decisione e che avessero
+superato i cinque minuti al salvataggio. Richiede una partita ancora futura,
+senza giocate precedenti. Il nuovo tentativo prepara le raccomandazioni
+con quote correnti e conserva lo storico delle astensioni.
 Il calcolo usa nuove quote e l’orologio corrente. Le due decisioni originali
 restano consultabili. Se la stessa coppia di errori si presenta in una nuova
 Nightly, il job termina in `ERROR` prima di salvare le decisioni e il normale
@@ -843,7 +852,15 @@ la sua lease tagliata al kickoff viene chiusa con `SKIPPED / match_started`;
 le altre partite future proseguono. Se il confine viene attraversato dentro
 la transazione, il tentativo viene annullato e, solo dopo conferma del rollback,
 l'allocazione globale viene ricalcolata sulle superstiti con gli stessi snapshot.
-Le quote vengono ricontrollate senza nuovi download. Una lease rubata o scaduta
+Per ogni selezione la Nightly conserva il prezzo effettivamente osservato,
+il bookmaker e l'ora in cui ha terminato di preparare quella partita.
+Sia la ricezione del prezzo sia l'ultimo aggiornamento del bookmaker devono
+rientrare nei cinque minuti precedenti quel controllo. La successiva elaborazione
+di altre partite può richiedere più tempo. Il registro conserva l'orario reale
+di registrazione e verifica ancora il kickoff, la disponibilità del saldo
+virtuale e l'assenza di doppioni. Se il processo si interrompe prima del
+salvataggio, il tentativo successivo deve preparare nuovamente le selezioni.
+Una lease rubata o scaduta
 prima del kickoff e gli errori DB restano bloccanti per l'intero gruppo.
 Gli altri errori annullano l'intero gruppo. Questo riduce i passaggi HTTP delle
 [transazioni interattive libSQL](https://docs.turso.tech/sdk/ts/reference#interactive-transactions),

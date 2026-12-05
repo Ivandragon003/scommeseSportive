@@ -8,6 +8,7 @@ const { createClient } = require('@libsql/client');
 const { ResearchStore, researchHash } = require('../dist/research/ResearchStore');
 const { ResearchRecommendationStore } = require('../dist/research/ResearchRecommendationStore');
 const { runRecommendationNightly } = require('../dist/research/ResearchRecommendationNightly');
+const { inspectDynamicAccounting } = require('../dist/research/ResearchMonitoring');
 const { RECOMMENDATION_MODEL_C } = require('../dist/research/ResearchRecommendationPolicy');
 const { runResearchNightly, loadNightlyPolicy } = require('../dist/research/ResearchNightly');
 const { settleResearchBets } = require('../dist/research/ResearchRuntime');
@@ -266,6 +267,51 @@ test('funded Nightly never automatically opens or funds missing wallets', async 
   assert.equal(result.registeredBets, 0);
   assert.equal(Number((await f.client.execute('SELECT COUNT(*) AS n FROM research_ledger')).rows[0].n), 0);
   assert.equal(Number((await f.client.execute('SELECT COUNT(*) AS n FROM funded_model_bets')).rows[0].n), 0);
+});
+
+test('dynamic Nightly keeps prices fresh at preparation across the cohort, with actual placement time and valid accounting', async t => {
+  let now = Date.parse(START);
+  const delayed = new Date(now + 360000).toISOString();
+  const f = await fixture(t, { matches: 3, clock: () => new Date(now) });
+  await paperFixture(f);
+  for (const migration of ['029_funded_model_bets.sql', '030_dynamic_model_bets.sql']) {
+    await f.client.executeMultiple(readFileSync(join(__dirname, '../migrations', migration), 'utf8'));
+  }
+  await f.research.initializePortfolios();
+  const prepare = f.runtime.prepare;
+  f.runtime.prepare = async job => {
+    if (job.matchId === 'fixture-1') now = Date.parse(delayed);
+    const item = await prepare(job);
+    const observedAt = f.clock().toISOString();
+    item.inputSnapshot.observedAt = observedAt;
+    const quote = item.inputSnapshot.quotes[0];
+    quote.capturedAt = observedAt;
+    quote.updatedAt = job.matchId === 'fixture-2' ? START : observedAt;
+    return item;
+  };
+
+  const result = await execute(f, { dynamicMode: true, leaseMs: 900000 });
+  assert.equal(result.errors, 0, JSON.stringify(result));
+  assert.equal(result.registeredBets, 4);
+  assert.equal(result.reasonCounts.real_fresh_quote_required, 2);
+  const { rows } = await f.client.execute(`SELECT b.*,i.captured_at FROM dynamic_model_bets b
+    JOIN research_execution_inputs i ON i.id=b.input_id ORDER BY b.match_id,b.family`);
+  assert.deepEqual(rows.map(row => [row.match_id, row.family]),
+    [['fixture-0', 'A'], ['fixture-0', 'C'], ['fixture-1', 'A'], ['fixture-1', 'C']]);
+  for (const row of rows) {
+    const checkedAt = row.match_id === 'fixture-0' ? START : delayed;
+    const snapshot = JSON.parse(row.snapshot_json);
+    assert.equal(row.captured_at, checkedAt);
+    assert.deepEqual(snapshot.quoteCheck, { version: 'nightly-preparation-v1', checkedAt });
+    assert.equal(snapshot.quote.capturedAt, checkedAt);
+    assert.equal(row.placed_at, delayed);
+  }
+  const audit = await inspectDynamicAccounting(f.client);
+  assert.equal(audit.checked, true);
+  assert.deepEqual(audit.failures, []);
+  assert.equal((await f.research.listLedger()).filter(row => row.event === 'STAKE').length, 4);
+  assert.equal((await execute(f, { dynamicMode: true, leaseMs: 900000 })).registeredBets, 4);
+  assert.equal((await f.research.listLedger()).filter(row => row.event === 'STAKE').length, 4);
 });
 
 test('turning off or omitting the execution flag cannot revive eligible v1 stakes during rollback', async (t) => {
