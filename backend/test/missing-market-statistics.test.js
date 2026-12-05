@@ -121,9 +121,10 @@ test('weighted team aggregation reads only observed rows in isolated SQLite', as
     await service.loadTeamAveragesBatch(['h']);
     const team = (await client.execute('SELECT * FROM teams')).rows[0];
     const computed = JSON.parse(team.team_stats_json).computed;
-    assert.equal(team.avg_home_shots, 10);
-    assert.equal(team.avg_yellow_cards, 2);
-    assert.equal(computed.recent.last10.avgShots, 10);
+    // Weighted averages may round one ULP away from the single observed value.
+    assert.ok(Math.abs(team.avg_home_shots - 10) < 1e-12);
+    assert.ok(Math.abs(team.avg_yellow_cards - 2) < 1e-12);
+    assert.ok(Math.abs(computed.recent.last10.avgShots - 10) < 1e-12);
     assert.equal(computed.marketSampleSizes.shots, 1);
   } finally { client.close(); }
 });
