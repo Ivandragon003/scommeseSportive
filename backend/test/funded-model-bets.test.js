@@ -229,3 +229,32 @@ test('decision and comparison views expose one representative funded bet while w
   assert.equal((await f.research.listBets()).length,4);
  } finally { await f.close(); }
 });
+
+
+test('kickoff race rebuilds one funded cohort with the same initial wallet basis and no partial debit', async () => {
+  const f = await setup({ matches: 3 });
+  try {
+    await migrations(f); f.policy = await f.execution.registerPolicy(policyFor());
+    const early = new Date(Date.parse(START) + 60000).toISOString();
+    f.fixtures[0].kickoffAt = early;
+    await f.client.execute({ sql: 'UPDATE matches SET date=? WHERE match_id=?', args: [early, f.fixtures[0].matchId] });
+    const jobs = (await claim(f)).jobs, commits = jobs.map(job => withSelections(f, job));
+    const transact = f.research.runResearchTransaction.bind(f.research);
+    let crossed = false;
+    f.research.runResearchTransaction = (work, beforeCommit, options) => transact(work, () => {
+      if (!crossed && beforeCommit) { crossed = true; f.setTime(early); }
+      beforeCommit?.();
+    }, options);
+    const result = await f.execution.commitBatch(commits);
+    assert.equal(result.missedJobs.length, 1); assert.equal(result.bets.length, 8);
+    assert.ok(result.bets.every(bet => bet.matchId !== f.fixtures[0].matchId));
+    for (const fixture of f.fixtures.slice(1)) {
+      const own = result.bets.filter(bet => bet.matchId === fixture.matchId);
+      assert.deepEqual(own.filter(bet => bet.family === 'A').map(bet => bet.stakeCents).sort((a,b) => a-b), [1000,3000,5000]);
+      assert.deepEqual(own.filter(bet => bet.family === 'C').map(bet => bet.stakeCents), [1000]);
+    }
+    assert.equal((await f.research.listLedger()).filter(row => row.event === 'STAKE').length, 8);
+    assert.equal((await f.execution.commitBatch(commits)).bets.length, 8);
+    assert.equal((await f.research.listLedger()).filter(row => row.event === 'STAKE').length, 8);
+  } finally { await f.close(); }
+});
