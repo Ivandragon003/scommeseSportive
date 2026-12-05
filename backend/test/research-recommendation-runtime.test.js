@@ -667,3 +667,48 @@ test('the opportunity-guard deployment never performs extra A specialist predict
   assert.equal(result.decisions[0].selection, f.packet.selected.selection);
   assert.equal(result.decisions[0].suggestedStakePercent, f.packet.selected.suggestedStakePercent);
 });
+
+test('the real app predictor keeps one tuning identity across the price sheets of a fixture', async () => {
+  const { PredictionService } = require('../dist/services/PredictionService');
+  const { DixonColesModel } = require('../dist/models/core/DixonColesModel');
+  const f = fixture();
+  f.row.home_team_id = 'home'; f.row.away_team_id = 'away'; f.row.competition = 'Test League';
+  const params = new DixonColesModel().getParams();
+  params.attackParams = { home: .4, away: -.4 }; params.defenceParams = { home: 0, away: 0 };
+  Object.assign(f.db, {
+    getLatestModelParams: async () => ({ params }),
+    getTeamsByIds: async ids => ids.map(team_id => ({ team_id, name: team_id, competition: 'Test League' })),
+    getTeamHistoricalCoverageBatch: async () => ({}), getTeamScheduleInsightsBatch: async () => ({}),
+    appendPredictions: async () => assert.fail('Nightly must not write app audit'),
+  });
+  const predictor = new PredictionService(f.db, { getMatchDetails: async () => assert.fail('Unexpected provider request') });
+  let tuningLoads = 0;
+  predictor.getAdaptiveTuningProfile = async () => ({
+    ...predictor.buildEmptyAdaptiveTuningProfile(),
+    generatedAt: new Date(Date.parse(at) + ++tuningLoads * 1000).toISOString(),
+  });
+  predictor.getCalibrationProfile = async () => ({ calibrationPoints: [{ x: 0, y: 0 }, { x: 1, y: 1 }],
+    nObservations: 0, byFamily: {}, learnedBlendWeights: {} });
+  const makeSheet = (name, prices) => {
+    const quotes = ['homeWin', 'draw', 'awayWin'].map((selection, i) =>
+      quote(selection, ['home', 'draw', 'away'][i], prices[i], { bookmaker: name }));
+    return { quotes, sharedOdds: { odds: Object.fromEntries(quotes.map(q => [q.selection, q.odds])),
+      bookmakerBySelection: Object.fromEntries(quotes.map(q => [q.selection, q.bookmaker])),
+      source: 'odds_api', capturedAt: at } };
+  };
+  const first = makeSheet('First book', [3.6, 3.9, 2.1]);
+  const second = makeSheet('Second book', [3.5, 3.8, 2.15]);
+  let loads = 0;
+  const appOdds = { load: async () => { loads++;
+    return { ...first, metadata: {}, sheets: [first, second] };
+  }, getQuotaStatus: () => null };
+  const runtime = new ResearchRecommendationRuntime(f.db, { clock: f.clock, researchRuntime: f.researchRuntime,
+    predictionService: predictor, appOdds, paperMode: true });
+  const result = await runtime.prepare(f.job);
+  assert.equal(tuningLoads, 1);
+  assert.equal(loads, 1);
+  assert.equal(result.inputSnapshot.forecasts.A.model.source, 'PredictionService');
+  assert.equal(f.calls.modelChecks.find(run => run.summary.source === 'PredictionService').success, true);
+  await runtime.prepare(f.job);
+  assert.equal(tuningLoads, 2, 'a different preparation gets a fresh scope');
+});

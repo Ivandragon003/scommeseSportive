@@ -118,8 +118,16 @@ export async function runRecommendationNightly(db: RecommendationDb, options: Op
   let failedStage: RecommendationNightlySummary['failedStage'] = 'setup_or_preparation';
   const outstanding = new Map<string, RecommendationJob>();
   const finish = async (job: RecommendationJob, status: 'SKIPPED' | 'ERROR', code: string) => {
-    await db.recommendations.finishJob(job.id, job.leaseToken, { status, reason: code });
+    // Let a renewal that already captured this job finish before closing it,
+    // and exclude it from any new renewal while the terminal write is pending.
+    await renewal;
     outstanding.delete(job.id);
+    try {
+      await db.recommendations.finishJob(job.id, job.leaseToken, { status, reason: code });
+    } catch (error) {
+      outstanding.set(job.id, job);
+      throw error;
+    }
   };
   const renew = async () => {
     if (!outstanding.size) return;
@@ -299,10 +307,13 @@ export async function runRecommendationNightly(db: RecommendationDb, options: Op
     if (['TRANSACTION_CLOSED', 'SQLITE_BUSY', 'SQLITE_CONSTRAINT', 'SERVER_ERROR'].includes(error?.code)) {
       summary.failureCode = error.code;
     }
+    if (['recommendation_lease_lost', 'recommendation_execution_busy', 'ordinary_target_outside_eligible_window'].includes(error?.message)) {
+      reason(error.message);
+    }
   } finally {
     if (timer) clearInterval(timer);
     await renewal;
-    for (const job of outstanding.values()) {
+    for (const job of [...outstanding.values()]) {
       try { await finish(job, 'ERROR', 'recommendation_execution_failed'); } catch { /* Expired or replaced leases cannot be released by this owner. */ }
     }
     const totals = await db.recommendations.getRunMetrics(runId, summary.policyHash);

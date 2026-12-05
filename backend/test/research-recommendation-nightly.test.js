@@ -629,3 +629,41 @@ test('Nightly reports a safe preparation reason without copying arbitrary except
   assert.equal(result.reasonCounts.recommendation_fixture_changed, 1);
   assert.ok(!JSON.stringify(f.runs).includes('private connection details'));
 });
+
+test('finishing a failed fixture cannot race a renewal and discard the other fixture', async t => {
+  const f = await fixture(t);
+  const prepare = f.runtime.prepare;
+  f.runtime.prepare = async job => {
+    if (job.matchId === 'fixture-0') throw new Error('paper_app_prediction_identity_invalid');
+    return prepare(job);
+  };
+  const failedJob = { id: null };
+  const finish = f.recommendations.finishJob.bind(f.recommendations);
+  f.recommendations.finishJob = async (id, token, outcome) => {
+    const result = await finish(id, token, outcome);
+    if (outcome.reason === 'paper_app_prediction_identity_invalid') {
+      failedJob.id = id;
+      // Model a terminal write completed on the server while its response is in flight.
+      await new Promise(resolve => setTimeout(resolve, 350));
+    }
+    return result;
+  };
+  const renew = f.recommendations.renewLeases.bind(f.recommendations);
+  let renewalsDuringFinish = 0;
+  f.recommendations.renewLeases = async (jobs, leaseMs) => {
+    if (failedJob.id) {
+      renewalsDuringFinish++;
+      assert.ok(jobs.every(job => job.id !== failedJob.id), 'terminal fixture is not renewed');
+    }
+    return renew(jobs, leaseMs);
+  };
+  const result = await execute(f, { leaseMs: 1000 });
+  assert.ok(renewalsDuringFinish > 0);
+  assert.equal(result.errors, 1);
+  assert.equal(result.failedStage, undefined);
+  assert.equal(result.decisionCount, 2);
+  assert.equal(result.reasonCounts.paper_app_prediction_identity_invalid, 1);
+  const jobs = await f.recommendations.listJobs();
+  assert.equal(jobs.find(job => job.matchId === 'fixture-0').status, 'ERROR');
+  assert.equal(jobs.find(job => job.matchId === 'fixture-1').status, 'COMPLETED');
+});

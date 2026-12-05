@@ -488,7 +488,7 @@ export class ResearchRecommendationStore {
         if (results.some(result => result.rowsAffected !== 1)) allOwned = false;
       }
       return allOwned;
-    });
+    }, undefined, { retryBusy: true });
   }
 
   async finishJob(jobId: string, leaseToken: string, outcome: { status: 'SKIPPED' | 'ERROR'; reason: string }): Promise<any> {
