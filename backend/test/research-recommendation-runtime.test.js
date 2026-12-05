@@ -669,7 +669,7 @@ test('the opportunity-guard deployment never performs extra A specialist predict
 });
 
 test('the real app predictor keeps one tuning identity across the price sheets of a fixture', async () => {
-  const { PredictionService } = require('../dist/services/PredictionService');
+  const { NightlyAppPredictionService } = require('../dist/research/NightlyAppPredictionService');
   const { DixonColesModel } = require('../dist/models/core/DixonColesModel');
   const f = fixture();
   f.row.home_team_id = 'home'; f.row.away_team_id = 'away'; f.row.competition = 'Test League';
@@ -681,9 +681,9 @@ test('the real app predictor keeps one tuning identity across the price sheets o
     getTeamHistoricalCoverageBatch: async () => ({}), getTeamScheduleInsightsBatch: async () => ({}),
     appendPredictions: async () => assert.fail('Nightly must not write app audit'),
   });
-  const predictor = new PredictionService(f.db, { getMatchDetails: async () => assert.fail('Unexpected provider request') });
+  const predictor = new NightlyAppPredictionService(f.db, { getMatchDetails: async () => assert.fail('Unexpected provider request') });
   let tuningLoads = 0;
-  predictor.getAdaptiveTuningProfile = async () => ({
+  predictor.loadAdaptiveTuningProfile = async () => ({
     ...predictor.buildEmptyAdaptiveTuningProfile(),
     generatedAt: new Date(Date.parse(at) + ++tuningLoads * 1000).toISOString(),
   });

@@ -1,5 +1,6 @@
 import { DatabaseService } from '../db/DatabaseService';
-import { PredictionService, type PredictionExecutionOptions } from '../services/PredictionService';
+import type { PredictionService } from '../services/PredictionService';
+import { NightlyAppPredictionService, type RecommendationTuningScope } from './NightlyAppPredictionService';
 import { OddsApiService } from '../services/OddsApiService';
 import { AppPredictionOddsService } from '../services/AppPredictionOddsService';
 import { CanonicalRecommendationPacket,
@@ -28,7 +29,7 @@ const admissionMarket = (market: string): AdmissionMarket => market === 'cards_t
 
 type ResearchPreparation = Pick<ResearchRuntime, 'prepareNightly' | 'beginNightlyCohort' | 'getQuotaStatus'>
   & Partial<Pick<ResearchRuntime, 'pinChallengerDeployment'>>;
-type AppPrediction = Pick<PredictionService, 'predict'>;
+type AppPrediction = Pick<PredictionService, 'predict'> & Partial<Pick<NightlyAppPredictionService, 'predictWithTuningScope'>>;
 type OddsFeed = Pick<OddsApiService, 'getOdds' | 'getQuotaStatus'>;
 type AppOddsFeed = Pick<AppPredictionOddsService, 'load' | 'getQuotaStatus'>;
 const finiteProbability = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0 && value < 1;
@@ -65,7 +66,7 @@ export class ResearchRecommendationRuntime {
       allowChampionRollback: options.allowChampionRollback, collectChallengerForecasts: options.collectChallengerForecasts });
     this.researchRuntime.pinChallengerDeployment?.(this.deploymentC.deployment);
     this.fixtureAdmission = options.fixtureAdmission;
-    this.predictionService = options.predictionService ?? new PredictionService(db, undefined,
+    this.predictionService = options.predictionService ?? new NightlyAppPredictionService(db, undefined,
       { allowCalibrationRebuild: options.requireExistingCalibration !== true });
     this.appOdds = options.appOdds ?? new AppPredictionOddsService(db, { clock: this.clock });
   }
@@ -125,7 +126,10 @@ export class ResearchRecommendationRuntime {
     const observedAt = this.clock().toISOString();
     // A single match can use many bookmaker sheets. A cache refresh must not
     // change the tuning identity between the aggregate packet and its sheets.
-    const recommendationTuningScope: PredictionExecutionOptions['recommendationTuningScope'] = new Map();
+    const tuningScope: RecommendationTuningScope = new Map();
+    const predict = (...args: Parameters<AppPrediction['predict']>) => this.predictionService.predictWithTuningScope
+      ? this.predictionService.predictWithTuningScope(tuningScope, ...args)
+      : this.predictionService.predict(...args);
     if (Date.parse(observedAt) >= Date.parse(job.kickoffAt) || Date.parse(observedAt) >= Date.parse(job.windowEndAt)) {
       throw new Error('recommendation_fixture_not_eligible');
     }
@@ -151,9 +155,9 @@ export class ResearchRecommendationRuntime {
     if (!appFailure && !usableAppQuotes.length) appFailure = 'real_fresh_quotes_unavailable';
     if (!appFailure) {
       try {
-        const prediction = await this.predictionService.predict({ homeTeamId: row.home_team_id, awayTeamId: row.away_team_id,
+        const prediction = await predict({ homeTeamId: row.home_team_id, awayTeamId: row.away_team_id,
           matchId: job.matchId, competition: row.competition, season: row.season },
-        { asOf: observedAt, recordAudit: false, sharedOdds, recommendationTuningScope, prospectiveOrigin: 'shared_ac',
+        { asOf: observedAt, recordAudit: false, sharedOdds, prospectiveOrigin: 'shared_ac',
           ...(this.paperMode ? { suppressProspective: true } : {}) });
         packetA = prediction.canonicalRecommendation;
       } catch (error) { appFailure = error && typeof error === 'object' && 'code' in error
@@ -234,9 +238,9 @@ export class ResearchRecommendationRuntime {
               odds: Object.fromEntries(Object.entries(sheet.sharedOdds.odds).filter(([key]) => keys.has(key))),
               bookmakerBySelection: Object.fromEntries(Object.entries(sheet.sharedOdds.bookmakerBySelection).filter(([key]) => keys.has(key))) };
             if (Object.keys(shared.odds).length) try {
-              const prediction = await this.predictionService.predict({ homeTeamId: row.home_team_id, awayTeamId: row.away_team_id,
+              const prediction = await predict({ homeTeamId: row.home_team_id, awayTeamId: row.away_team_id,
                 matchId: job.matchId, competition: row.competition, season: row.season },
-              { asOf: observedAt, recordAudit: false, sharedOdds: shared, recommendationTuningScope, prospectiveOrigin: 'shared_ac', suppressProspective: true });
+              { asOf: observedAt, recordAudit: false, sharedOdds: shared, prospectiveOrigin: 'shared_ac', suppressProspective: true });
               const candidate = prediction.canonicalRecommendation;
               if (candidate?.policyVersion === CANONICAL_RECOMMENDATION_POLICY && candidate.asOf === observedAt
                 && candidate.model?.source === 'PredictionService' && candidate.model.version === modelA.version
@@ -306,9 +310,9 @@ export class ResearchRecommendationRuntime {
           odds: Object.fromEntries(Object.entries(sheet.sharedOdds.odds).filter(([key]) => keys.has(key))),
           bookmakerBySelection: Object.fromEntries(Object.entries(sheet.sharedOdds.bookmakerBySelection).filter(([key]) => keys.has(key))) };
         if (!Object.keys(shared.odds).length) continue;
-        const result = await this.predictionService.predict({ homeTeamId: row.home_team_id, awayTeamId: row.away_team_id,
+        const result = await predict({ homeTeamId: row.home_team_id, awayTeamId: row.away_team_id,
           matchId: job.matchId, competition: row.competition, season: row.season },
-        { asOf: observedAt, recordAudit: false, sharedOdds: shared, recommendationTuningScope, prospectiveOrigin: 'shared_ac', suppressProspective: true });
+        { asOf: observedAt, recordAudit: false, sharedOdds: shared, prospectiveOrigin: 'shared_ac', suppressProspective: true });
         const packet = result.canonicalRecommendation;
         if (!packet || packet.asOf !== observedAt || packet.model.version !== modelA.version
           || packet.model.codeHash !== modelA.codeHash || packet.model.configHash !== modelA.configHash

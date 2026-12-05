@@ -439,8 +439,6 @@ export interface PredictionExecutionOptions {
   recordAudit?: boolean;
   /** Authoritative real prices shared with the Challenger; no quote provider is called here. */
   sharedOdds?: SharedPredictionOdds;
-  /** Internal, per-fixture scope for evaluating several price sheets against the same tuning. */
-  recommendationTuningScope?: Map<string, Promise<AdaptiveEngineTuningProfile>>;
 }
 
 export function resolvePredictionRefereeName(requestReferee: unknown, persistedReferee: unknown): string | null {
@@ -1515,15 +1513,8 @@ export class PredictionService {
     return profile;
   }
 
-  private async applyAdaptiveTuning(competition?: string, forceRefresh = false,
-    scope?: Map<string, Promise<AdaptiveEngineTuningProfile>>): Promise<AdaptiveEngineTuningProfile> {
-    const key = this.getAdaptiveTuningCacheKey(competition);
-    let load = scope?.get(key);
-    if (!load || forceRefresh) {
-      load = this.getAdaptiveTuningProfile(competition, forceRefresh);
-      scope?.set(key, load);
-    }
-    const profile = await load;
+  private async applyAdaptiveTuning(competition?: string, forceRefresh = false): Promise<AdaptiveEngineTuningProfile> {
+    const profile = await this.getAdaptiveTuningProfile(competition, forceRefresh);
     this.engine.setAdaptiveTuning(profile);
     this.backtester.setAdaptiveTuning(profile);
     return profile;
@@ -2374,9 +2365,7 @@ export class PredictionService {
       homeRecentMatchesCount: request.homeRecentMatchesCount ?? homeSchedule?.matchesInLast14Days ?? undefined,
       awayRecentMatchesCount: request.awayRecentMatchesCount ?? awaySchedule?.matchesInLast14Days ?? undefined,
     };
-    if (!options.sportingViewOnly) await this.applyAdaptiveTuning(
-      derivedRequest.competition ?? homeTeam?.competition ?? awayTeam?.competition ?? undefined,
-      false, options.recommendationTuningScope);
+    if (!options.sportingViewOnly) await this.applyAdaptiveTuning(derivedRequest.competition ?? homeTeam?.competition ?? awayTeam?.competition ?? undefined);
 
     const context = this.contextBuilder.build({
       request: derivedRequest,
