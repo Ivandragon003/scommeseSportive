@@ -376,9 +376,6 @@ test('production preparation runtime has no autonomous worker or lease lifecycle
   const runtime = new ResearchRuntime({}, { odds: {} });
   for (const method of ['start', 'stop', 'shutdown', 'tick', 'status']) assert.equal(runtime[method], undefined);
   assert.equal(runtime.scheduler, undefined);
-  const { T15Scheduler } = require('../dist/research/T15Scheduler');
-  assert.equal(T15Scheduler.prototype.start, undefined);
-  assert.equal(T15Scheduler.prototype.stop, undefined);
   assert.equal(typeof runtime.prepareNightly, 'function');
   assert.equal(typeof runtime.preparePreviewC, 'function');
 });

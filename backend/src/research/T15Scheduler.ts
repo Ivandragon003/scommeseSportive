@@ -2,6 +2,7 @@
 export const T15_LEAD_TIME_MS = 15 * 60 * 1000;
 export const T15_EXECUTION_TOLERANCE_MS = 60 * 1000;
 export const T15_QUOTE_MAX_AGE_MS = 5 * 60 * 1000;
+export const T15_POLL_INTERVAL_MS = 15 * 1000;
 
 export type T15Job = {
   id: string;
@@ -146,10 +147,25 @@ export function buildT15AllocationOrder(jobs: PreparedT15Job[]): T15Allocation[]
 
 export class T15Scheduler {
   private running = false;
+  private timer: ReturnType<typeof setInterval> | null = null;
   private readonly clock: () => Date;
 
   constructor(private readonly dependencies: T15SchedulerDependencies) {
     this.clock = dependencies.clock ?? (() => new Date());
+  }
+
+  start(intervalMs = T15_POLL_INTERVAL_MS): void {
+    if (this.timer) return;
+    if (!Number.isFinite(intervalMs) || intervalMs < 1000) throw new Error('Invalid scheduler interval');
+    const run = () => { void this.tick(); };
+    this.timer = setInterval(run, intervalMs);
+    this.timer.unref?.();
+    run();
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
   }
 
   async tick(): Promise<T15TickSummary> {

@@ -329,6 +329,9 @@ di polling nel runtime sono rimossi.
 La Nightly è un job finito GitHub; il suo watchdog controlla job e DB,
 senza richiedere heartbeat T−15. Restano lo storico, la liquidazione
 e i componenti condivisi di preparazione delle previsioni Nightly.
+Il modello C verifica l'impronta del modulo `T15Scheduler`, che contiene
+anche i controlli sulla freschezza delle quote. Il modulo conserva il codice
+della versione pubblicata di C. Nessun servizio ne avvia il timer.
 
 Prima di interventi su DB verificare identità del canonico condiviso e
 [backup ripristinabile](turso-backup.md). Migrazioni, restore remoti,
