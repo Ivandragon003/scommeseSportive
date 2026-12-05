@@ -367,11 +367,12 @@ export class ResearchRecommendationRuntime {
         const index = decisions.findIndex((decision) => decision.family === family);
         const eligible = this.fundedMode || this.dynamicMode
           ? candidates.filter((candidate) => ['LOW', 'MEDIUM', 'HIGH'].includes(candidate.confidence ?? '')) : candidates;
-        const selections = bestPaperSelections(this.dynamicMode ? eligible.filter((candidate) => {
+        const operational = eligible.filter(candidate => candidate.confidence !== 'LOW');
+        const selections = bestPaperSelections(this.dynamicMode ? operational.filter((candidate) => {
           const value = candidate.suggestedStakePercent;
           return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 5
             && Math.abs(value * 100 - Math.round(value * 100)) < 1e-7;
-        }) : eligible);
+        }) : operational).concat(bestPaperSelections(eligible.filter(candidate => candidate.confidence === 'LOW')));
         if (selections.length) decisions[index] = { ...decisions[index], ...selections[0], action: 'BET', reason: undefined,
           ...(family === 'C' && packetC?.dataQuality ? { dataQualityPolicyHash: packetC.dataQuality.policyHash,
             dataQualityBaselineClean: true, dataQualityEvidence: packetC.dataQuality.evidence } : {}),

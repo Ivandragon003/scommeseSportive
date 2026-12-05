@@ -15,7 +15,11 @@ const packet = () => ({ policyVersion: 'match-page-recommendation-v1',
 async function routerFixture(t, execution) {
   const calls = [];
   const db = { research: { listLegacyDecisionViews: async () => [], listDecisions: async () => [] },
-    recommendations: { listDecisionViews: async (options) => { calls.push(['read', options]); return execution ? [execution] : []; } },
+    recommendations: { listDecisionViews: async (options) => { calls.push(['read', options]); return execution ? [execution] : []; },
+      listNightlyOpportunityArchives: async (options) => { calls.push(['nightly_archive', options]);
+        return { rows: [{ id: 'nightly-archive:1:0', family: 'C', matchId: 'match-1', selection: 'homeWin',
+          classification: 'LOW', origin: 'NIGHTLY', createdAt: QUOTED_AT, snapshot: { quote: { odds: 2, bookmaker: 'Real Book',
+            source: 'odds_api', capturedAt: QUOTED_AT, updatedAt: QUOTED_AT } } }], total: 1, offset: options.offset, limit: options.limit }; } },
     getMatchById: async () => ({ match_id: 'match-1', home_team_id: 'h', away_team_id: 'a', home_team_name: 'Home',
       away_team_name: 'Away', competition: 'Serie A', date: '2026-10-29T19:00:00Z', home_goals: 2, away_goals: 0 }),
     getLatestOddsSnapshotForMatch: async () => ({ captured_at: QUOTED_AT, source: 'odds_api', liveSelectedOdds: { homeWin: 2 },
@@ -37,8 +41,26 @@ async function routerFixture(t, execution) {
     });
     return { status: response.status, ...(await response.json()) };
   };
-  return { post, calls };
+  const get = async (path) => {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api${path}`);
+    return { status: response.status, ...(await response.json()) };
+  };
+  return { get, post, calls };
 }
+
+test('the Nightly archive route validates pagination and passes Rome fixture-day bounds to the read', async t => {
+  const f = await routerFixture(t);
+  const result = await f.get('/wallets/opportunities/nightly?matchId=match-1&family=C&from=2026-10-25&to=2026-10-25&limit=1&offset=0');
+  assert.equal(result.status, 200);
+  assert.equal(result.data.rows[0].snapshot.quote.bookmaker, 'Real Book');
+  assert.equal(result.data.rows[0].origin, 'NIGHTLY');
+  assert.deepEqual(f.calls, [['nightly_archive', { family: 'C', matchId: 'match-1', offset: 0, limit: 1,
+    from: '2026-10-24T22:00:00.000Z', until: '2026-10-25T23:00:00.000Z' }]]);
+  for (const query of ['family=X', 'from=2026-02-31', 'from=2026-12-02&to=2026-12-01', 'limit=0', 'offset=-1', 'limit=1&limit=2']) {
+    assert.equal((await f.get(`/wallets/opportunities/nightly?${query}`)).status, 400);
+  }
+  assert.equal(f.calls.length, 1);
+});
 
 test('replay preserves the canonical advice and its historical quote timestamp through the real router', async (t) => {
   const f = await routerFixture(t);

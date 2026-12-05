@@ -122,7 +122,10 @@ con due decimali, si applica al **patrimonio della famiglia a inizio gruppo**,
 cioè saldo disponibile più importo già impegnato, letto nella transazione.
 Lo stake viene arrotondato per difetto al centesimo. Il saldo residuo deve
 coprire l'intero importo: non si ridistribuisce proporzionalmente. Se non basta,
-la priorità è HIGH, MEDIUM, LOW, poi EV decrescente e chiave crescente.
+la priorità delle puntate automatiche è HIGH, poi MEDIUM, quindi EV decrescente
+e chiave crescente. La Nightly archivia le LOW qualificate con la rispettiva
+quota bookmaker. Sono consultabili anche quando per la stessa partita il
+modello registra una puntata di confidenza superiore.
 Percentuali mancanti/invalide e stake arrotondati a zero non finanziano giocate.
 Non esiste un tetto cumulativo del 5%: più giocate possono impegnare una quota
 maggiore, entro il saldo disponibile. I limiti interni per singola selezione

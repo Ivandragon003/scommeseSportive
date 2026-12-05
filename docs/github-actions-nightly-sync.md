@@ -371,8 +371,9 @@ Una riga CSV non abbinata non implica necessariamente un alias mancante: l'adapt
    importi in euro arrotondati per difetto al centesimo. Il saldo disponibile
    deve coprire ogni importo completo. A non applica top N o massimi per partita;
    C ammette una sola principale per incontro. Non c'è un tetto cumulativo del
-   5%; la priorità resta HIGH, MEDIUM, LOW, poi EV
-   decrescente e chiave. Percentuali mancanti/invalide non finanziano giocate.
+   5%. Le selezioni LOW qualificate vengono archiviate con quota e bookmaker, senza
+   impegnare capitale. Per le puntate automatiche la priorità è HIGH, poi MEDIUM,
+   quindi EV decrescente e chiave. Percentuali mancanti/invalide non finanziano giocate.
    A può giocare più mercati e A/C restano separati sulla stessa partita;
    una stessa selezione attiva per famiglia non si ripete cambiando bookmaker/prezzo/versione.
    Quote reali, bookmaker, freschezza, EV, prudenza, modello, qualità, kickoff

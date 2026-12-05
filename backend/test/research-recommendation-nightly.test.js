@@ -128,6 +128,13 @@ async function paperFixture(f) {
   };
 }
 
+async function dynamicFixture(f) {
+  await paperFixture(f);
+  for (const migration of ['029_funded_model_bets.sql', '030_dynamic_model_bets.sql']) {
+    await f.client.executeMultiple(readFileSync(join(__dirname, '../migrations', migration), 'utf8'));
+  }
+}
+
 test('paper Nightly links origins and execution without opening or spending a virtual bankroll', async (t) => {
   const f = await fixture(t);
   await paperFixture(f);
@@ -273,10 +280,7 @@ test('dynamic Nightly keeps prices fresh at preparation across the cohort, with 
   let now = Date.parse(START);
   const delayed = new Date(now + 360000).toISOString();
   const f = await fixture(t, { matches: 3, clock: () => new Date(now) });
-  await paperFixture(f);
-  for (const migration of ['029_funded_model_bets.sql', '030_dynamic_model_bets.sql']) {
-    await f.client.executeMultiple(readFileSync(join(__dirname, '../migrations', migration), 'utf8'));
-  }
+  await dynamicFixture(f);
   await f.research.initializePortfolios();
   const prepare = f.runtime.prepare;
   f.runtime.prepare = async job => {
@@ -312,6 +316,113 @@ test('dynamic Nightly keeps prices fresh at preparation across the cohort, with 
   assert.equal((await f.research.listLedger()).filter(row => row.event === 'STAKE').length, 4);
   assert.equal((await execute(f, { dynamicMode: true, leaseMs: 900000 })).registeredBets, 4);
   assert.equal((await f.research.listLedger()).filter(row => row.event === 'STAKE').length, 4);
+});
+
+test('Nightly archives Low without allocating capital and keeps only funded Medium/High selections in a mixed batch', async t => {
+  const f = await fixture(t);
+  await dynamicFixture(f);
+  await f.research.initializePortfolios();
+  const { paperSelectionKey } = require('../dist/research/PaperBetSelections');
+  const prepare = f.runtime.prepare;
+  f.runtime.prepare = async job => {
+    const item = await prepare(job);
+    const [a, c] = item.decisions;
+    if (job.matchId === 'fixture-0') {
+      for (const decision of [a, c]) {
+        decision.confidence = 'LOW';
+        decision.selections[0].confidence = 'LOW';
+        delete decision.selections[0].suggestedStakePercent;
+      }
+      return item;
+    }
+    a.confidence = 'HIGH';
+    a.selections[0].confidence = 'HIGH';
+    const lowSameKey = { ...a.quote, bookmaker: 'Higher Low price', odds: 3.2 };
+    const lowDifferentKey = { ...a.quote, side: 'draw', selection: 'draw', bookmaker: 'Original draw bookmaker', odds: 2.56 };
+    const synthetic = { ...a.quote, side: 'away', selection: 'awayWin', usedSyntheticOdds: true };
+    for (const quote of [lowSameKey, lowDifferentKey, synthetic]) {
+      item.inputSnapshot.quotes.push(quote);
+      a.selections.push({ ...a.selections[0], selection: quote.selection, selectionKey: paperSelectionKey(quote), quote, confidence: 'LOW' });
+    }
+    return item;
+  };
+
+  const result = await execute(f, { dynamicMode: true });
+  assert.equal(result.errors, 0, JSON.stringify(result));
+  assert.equal(result.registeredBets, 2);
+  assert.equal(result.reasonCounts.low_confidence_archive_only, 2);
+  const funded = await f.research.listBets();
+  assert.deepEqual(funded.map(bet => [bet.matchId, bet.family, bet.snapshot.confidence, bet.stakeCents]).sort(),
+    [['fixture-1', 'A', 'HIGH', 1500], ['fixture-1', 'C', 'MEDIUM', 1500]]);
+  assert.ok(funded.every(bet => bet.snapshot.archivedSelections === undefined));
+  const page = await f.recommendations.listNightlyOpportunityArchives();
+  assert.equal(page.total, 3);
+  assert.deepEqual(page.rows.map(row => [row.matchId, row.family, row.selection, row.snapshot.quote.odds]).sort(),
+    [['fixture-0', 'A', 'homeWin', 2], ['fixture-0', 'C', 'homeWin', 2], ['fixture-1', 'A', 'draw', 2.56]]);
+  const filtered = await f.recommendations.listNightlyOpportunityArchives({ family: 'A', limit: 1, offset: 1 });
+  assert.equal(filtered.total, 2);
+  assert.equal(filtered.rows.length, 1);
+  assert.equal(filtered.rows[0].family, 'A');
+  assert.equal((await f.recommendations.listNightlyOpportunityArchives({ limit: 1, offset: 4 })).total, 3);
+  assert.equal((await f.recommendations.listNightlyOpportunityArchives({ from: '2026-10-31T00:00:00Z' })).total, 0);
+  const saved = page.rows.find(row => row.selection === 'draw');
+  assert.equal(saved.snapshot.quote.bookmaker, 'Original draw bookmaker');
+  assert.equal(saved.snapshot.quote.source, 'odds_api');
+  assert.equal(saved.snapshot.quote.updatedAt, START);
+  assert.equal(saved.snapshot.stakeCents, undefined);
+  assert.equal(saved.origin, 'NIGHTLY');
+  assert.equal((await f.research.listLedger()).filter(row => row.event === 'STAKE').length, 2);
+  assert.deepEqual((await inspectDynamicAccounting(f.client)).failures, []);
+  const repeat = await execute(f, { dynamicMode: true });
+  assert.equal(repeat.registeredBets, 2);
+  assert.deepEqual(await f.recommendations.listNightlyOpportunityArchives(), page);
+});
+
+for (const dynamicMode of [false, true]) test(`Low-only Nightly archives both families without virtual capital (${dynamicMode ? 'dynamic' : 'legacy'})`, async t => {
+  const f = await fixture(t, { matches: 1 });
+  if (dynamicMode) await dynamicFixture(f);
+  const initialize = f.research.initializePortfolios.bind(f.research);
+  f.research.initializePortfolios = () => initialize({ fundVirtual: false });
+  const prepare = f.runtime.prepare;
+  f.runtime.prepare = async job => {
+    const item = await prepare(job);
+    for (const decision of item.decisions) {
+      decision.confidence = 'LOW';
+      if (decision.selections) decision.selections[0].confidence = 'LOW';
+    }
+    return item;
+  };
+  const result = await execute(f, { dynamicMode });
+  assert.equal(result.errors, 0, JSON.stringify(result));
+  assert.equal(result.registeredBets, 0);
+  assert.equal(result.reasonCounts.low_confidence_archive_only, 2);
+  assert.equal((await f.recommendations.listNightlyOpportunityArchives({ matchId: 'fixture-0' })).total, 2);
+  assert.equal((await f.research.listBets()).length, 0);
+  assert.equal((await f.research.listLedger()).length, 0);
+});
+
+test('a Low archive stays immutable when a later policy funds a fresh High on the same fixtures', async t => {
+  const f = await fixture(t, { matches: 1 });
+  await dynamicFixture(f);
+  await f.research.initializePortfolios();
+  let revision = 'low-fixture-policy', confidence = 'LOW';
+  f.db.challengerAdoption = { reviewCandidates: async () => {}, getState: async () => ({ ...fallbackChallengerState(), revision }) };
+  const prepare = f.runtime.prepare;
+  f.runtime.prepare = async job => {
+    const item = await prepare(job);
+    for (const decision of item.decisions) decision.selections[0].confidence = decision.confidence = confidence;
+    return item;
+  };
+  const low = await execute(f, { dynamicMode: true });
+  assert.equal(low.registeredBets, 0);
+  const archive = await f.recommendations.listNightlyOpportunityArchives();
+  assert.equal(archive.total, 2);
+  revision = 'high-fixture-policy'; confidence = 'HIGH';
+  const high = await execute(f, { dynamicMode: true, runId: 'github-actions:new-model-fixture' });
+  assert.equal(high.errors, 0, JSON.stringify(high));
+  assert.notEqual(high.policyHash, low.policyHash);
+  assert.equal(high.registeredBets, 2);
+  assert.deepEqual(await f.recommendations.listNightlyOpportunityArchives(), archive);
 });
 
 test('turning off or omitting the execution flag cannot revive eligible v1 stakes during rollback', async (t) => {

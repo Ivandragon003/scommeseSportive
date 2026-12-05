@@ -102,6 +102,20 @@ test('a technical abstention cannot present a surviving positive packet as usabl
   expect(c().getByText(/^0,00\s€$/)).toBeTruthy();
 });
 
+test('a Low saved by Nightly keeps the real bookmaker and existing manual actions without registering a stake', async () => {
+  get.mockResolvedValueOnce(response([row('C', { action: 'ABSTAIN', betId: null, reason: 'low_confidence_archive_only', stakeCents: null })]));
+  const renderActions = jest.fn(() => <button>Azioni manuali</button>);
+  render(<MatchModelAdvice matchId="match-1" fallbackA={fallbackA} renderActions={renderActions} />);
+  expect(await screen.findByText('Under 2.5 Goal')).toBeTruthy();
+  expect(c().getByText('Affidabilità bassa. Quota archiviata senza puntata.')).toBeTruthy();
+  expect(c().getByText('4,63')).toBeTruthy();
+  expect(c().getByText('Betsson')).toBeTruthy();
+  expect(c().getByText(/^0,00\s€$/)).toBeTruthy();
+  expect(c().getByRole('button', { name: 'Azioni manuali' })).toBeTruthy();
+  expect(renderActions).toHaveBeenLastCalledWith('C', expect.objectContaining({ bookmakerOdds: 4.63 }), false, '2026-10-31T11:44:00Z');
+  expect(post).not.toHaveBeenCalled();
+});
+
 test('a technical abstention without a packet remains distinct from a sporting no-bet decision', async () => {
   get.mockResolvedValueOnce(response([row('C', { action: 'ABSTAIN', betId: null, recommendationPacket: null,
     reason: 'hybrid_model_unavailable_or_incompatible' })])); show();

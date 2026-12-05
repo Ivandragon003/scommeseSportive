@@ -50,6 +50,10 @@ export type RecommendationCommit = {
   inputSnapshot: Record<string, any>; decisions: RecommendationDecision[];
 };
 
+const LOW_ARCHIVE_REASON = 'low_confidence_archive_only';
+const archiveSelection = ({ market, selection, selectionKey, quote, probability, ev }: PaperSelection) =>
+  ({ market, selection, selectionKey, quote, probability, ev, confidence: 'LOW' as const });
+
 type DecisionPlan = {
   item: RecommendationCommit; job: any; inputId: string; decision: RecommendationDecision; policy: any;
   quoteCheckedAt?: number;
@@ -592,7 +596,9 @@ export class ResearchRecommendationStore {
       && child.market === decision.market && child.selection === decision.selection && child.quote && decision.quote
       && researchHash(child.quote) === researchHash(decision.quote)).slice(0, 1) : supplied;
     if (!reason && decision.family === 'C' && !requested.length) abstain('challenger_primary_selection_required');
-    if (!reason && decision.family === 'C' && await this.hasChallengerMatchBet(tx, job.matchId)) abstain('challenger_match_already_recorded');
+    const archiveOnly = (candidate: { confidence?: string }) => quoteCheckedAt !== undefined && candidate.confidence === 'LOW';
+    if (!reason && decision.family === 'C' && !archiveOnly(requested[0])
+      && await this.hasChallengerMatchBet(tx, job.matchId)) abstain('challenger_match_already_recorded');
     if (!reason) for (const child of requested) {
       let invalid: string | null = null;
       const reject = (code: string) => { invalid ??= code; };
@@ -610,7 +616,8 @@ export class ResearchRecommendationStore {
         || child.selectionKey !== paperSelectionKey(quote)) reject('selection_quote_mismatch');
       if (!Number.isFinite(child.probability) || child.probability <= 0 || child.probability >= 1
         || !Number.isFinite(child.ev) || child.ev <= 0) reject('positive_finite_recommendation_required');
-      if ((decision.family === 'A' || funded && !dynamic) && !['HIGH', 'MEDIUM', 'LOW'].includes((funded ? child.confidence : child.confidence ?? decision.confidence) ?? '')) reject('recommendation_confidence_required');
+      const confidence = funded || quoteCheckedAt !== undefined ? child.confidence : child.confidence ?? decision.confidence;
+      if ((decision.family === 'A' || funded && !dynamic) && !['HIGH', 'MEDIUM', 'LOW'].includes(confidence ?? '')) reject('recommendation_confidence_required');
       if (!hasSharedQuote(quote)) reject('quote_not_in_shared_snapshot');
       // The disabled market categories remain excluded, even if a caller fabricates a candidate.
       if (typeof child.market !== 'string' || ['corners', 'fouls', 'correct_score', 'exact_score'].includes(child.market)
@@ -624,10 +631,12 @@ export class ResearchRecommendationStore {
         if (!challengerMarketAllowed(policy.descriptor.familyC, child.market, market?.state)) reject('market_not_allowed_for_virtual_execution');
       }
       if (invalid) rejected.push({ selection: child.selection ?? null, reason: invalid });
-      else candidates.push({ ...child, confidence: funded ? child.confidence : child.confidence ?? decision.confidence,
+      else candidates.push({ ...child, confidence,
         probabilityConfiguration: configuration, probabilityConfigurationHash: decision.probabilityConfigurationHash });
     }
-    const unique = bestPaperSelections(candidates.sort((a, b) => researchHash(a).localeCompare(researchHash(b))));
+    candidates.sort((a, b) => researchHash(a).localeCompare(researchHash(b)));
+    const archivedCandidates = bestPaperSelections(candidates.filter(archiveOnly));
+    const unique = bestPaperSelections(candidates.filter(candidate => !archiveOnly(candidate)));
     let historical: any[] = [], activePaper = new Set<string>();
     if (funded && !reason && unique.length) {
       const manualSchema = await first(tx, "SELECT name FROM sqlite_master WHERE type='table' AND name='manual_model_bets'");
@@ -674,7 +683,9 @@ export class ResearchRecommendationStore {
         } else selected[index] = { ...child, ...allocation };
       }
     }
-    if (!selected.length) reason ??= rejected[0]?.reason ?? 'no_positive_paper_selections';
+    const placedSelectionKeys = new Set(selected.map(candidate => candidate.selectionKey));
+    const archivedSelections = archivedCandidates.filter(candidate => !placedSelectionKeys.has(candidate.selectionKey)).map(archiveSelection);
+    if (!selected.length) reason ??= rejected[0]?.reason ?? (archivedSelections.length ? LOW_ARCHIVE_REASON : 'no_positive_paper_selections');
     const id = randomUUID(), createdAt = iso(at), action = selected.length && !reason ? 'BET' : 'ABSTAIN';
     const { suggestedStakePercent: _suggested, stakePercent: _percent, equityBasisCents: _equity, ...parent } = decision;
     const mode = dynamic ? DYNAMIC_STAKE_MODE : funded ? FUNDED_ACCOUNTING_MODE : PAPER_ACCOUNTING_MODE;
@@ -682,6 +693,7 @@ export class ResearchRecommendationStore {
       decisionMode: mode, accountingMode: mode, stakeMode: mode,
       ...(funded ? {} : { fixedStakeUnits: 1, stakeUnits: action === 'BET' ? 1 : 0, stakeCents: action === 'BET' ? 100 : 0,
         totalStakeUnits: action === 'BET' ? selected.length : 0 }), selections: action === 'BET' ? selected : [], rejectedSelections: rejected,
+      archivedSelections: archivedSelections.length ? archivedSelections : undefined,
       policyHash: job.policyHash, policyVersion: policy.version, runId: job.runId, matchId: job.matchId,
       kickoffAt: job.kickoffAt, portfolioId, originDecisionId: decision.originDecisionId, effectiveExecutionDecisionId: id,
       originInputId: item.originInputId, inputId, inputHash: researchHash(item.inputSnapshot),
@@ -694,7 +706,7 @@ export class ResearchRecommendationStore {
       this.assertLease(job, item.leaseToken, this.clock().getTime());
       if (funded) {
         const betId = `${dynamic ? 'dynamic' : 'funded'}:${randomUUID()}`, snapshot = { ...evidence, ...child, modelVersion: decision.modelVersion,
-          selections: undefined, rejectedSelections: undefined, quoteCheck: evidence.quoteCheck };
+          selections: undefined, rejectedSelections: undefined, archivedSelections: undefined, quoteCheck: evidence.quoteCheck };
         if (dynamic) await tx.execute({ sql: `INSERT INTO dynamic_model_bets
           (id,execution_decision_id,origin_decision_id,input_id,policy_hash,portfolio_id,family,match_id,model_version,market,selection,selection_key,odds,stake_cents,stake_percent,stake_basis_points,base_equity_cents,confidence,snapshot_json,placed_at)
           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, args: [betId,id,decision.originDecisionId,inputId,job.policyHash,portfolioId,decision.family,job.matchId,
@@ -712,7 +724,7 @@ export class ResearchRecommendationStore {
         continue;
       }
       const betId = `paper:${randomUUID()}`, snapshot = { ...evidence, ...child, modelVersion: decision.modelVersion,
-        stakeCents: 100, stakeUnits: 1, totalStakeUnits: 1, selections: undefined, rejectedSelections: undefined,
+        stakeCents: 100, stakeUnits: 1, totalStakeUnits: 1, selections: undefined, rejectedSelections: undefined, archivedSelections: undefined,
         quoteCheck: evidence.quoteCheck };
       await tx.execute({ sql: `INSERT INTO paper_model_bets
         (id,execution_decision_id,origin_decision_id,input_id,policy_hash,family,match_id,model_version,market,selection,selection_key,odds,stake_cents,snapshot_json,placed_at)
@@ -723,7 +735,8 @@ export class ResearchRecommendationStore {
         selection: child.selection, selectionKey: child.selectionKey, odds: child.quote.odds, stakeCents: 100,
         stakeUnits: 1, accountingMode: PAPER_ACCOUNTING_MODE, snapshot, placedAt: createdAt, status: 'PENDING' });
     }
-    return { decision: { id, ...evidence, createdAt }, bets, quotes: action === 'BET' ? selected.map(child => child.quote) : [] };
+    return { decision: { id, ...evidence, createdAt }, bets,
+      quotes: [...archivedSelections, ...(action === 'BET' ? selected : [])].map(child => child.quote) };
   }
 
   private async hasChallengerMatchBet(tx: Executor, matchId: string): Promise<boolean> {
@@ -1027,6 +1040,10 @@ export class ResearchRecommendationStore {
             || configuration.goalConfigurationHash !== plan.policy.descriptor.familyC?.probabilityConfigurationHash)) abstain('probability_configuration_identity_required');
         if (quote && !item.inputSnapshot.quotes.some((shared: any) => researchHash(shared) === researchHash(quote))) abstain('quote_not_in_shared_snapshot');
         if (!decision.selection?.trim() || quote?.selection !== decision.selection || quote?.market !== decision.market) abstain('selection_quote_mismatch');
+        const archivedSelections = !reason && quoteCheckedAt !== undefined && decision.confidence === 'LOW'
+          ? [archiveSelection({ market: decision.market!, selection: decision.selection!, selectionKey: paperSelectionKey(quote as PaperSelection['quote']),
+            quote: quote as PaperSelection['quote'], probability: decision.probability!, ev: decision.ev! })] : undefined;
+        if (archivedSelections) abstain(LOW_ARCHIVE_REASON);
         const percent = decision.family === 'C' ? 1 : decision.suggestedStakePercent;
         const basisPoints = Number.isFinite(percent) ? Math.round(percent * 100) : 0;
         if (!Number.isFinite(percent) || percent <= 0 || percent > 5 || Math.abs(percent * 100 - basisPoints) > 1e-7) abstain('invalid_recommended_stake');
@@ -1042,6 +1059,7 @@ export class ResearchRecommendationStore {
           runId: job.runId, matchId: job.matchId, kickoffAt: job.kickoffAt, portfolioId,
           originDecisionId: decision.originDecisionId, effectiveExecutionDecisionId: id, originInputId: item.originInputId,
           inputId: plan.inputId, inputHash: researchHash(item.inputSnapshot), quote: quote ?? null,
+          archivedSelections,
           quoteCheck: quoteCheckedAt === undefined ? undefined : { version: NIGHTLY_QUOTE_CHECK_VERSION, checkedAt: iso(quoteCheckedAt) },
           equityBasisCents: equityBasis.get(portfolioId), stakeMode: decision.family === 'A' ? 'RECOMMENDED_PERCENT' : 'FIXED_ONE_PERCENT',
           stakePercent: percent ?? null, stakeCents: action === 'BET' ? stakeCents : 0,
@@ -1060,9 +1078,9 @@ export class ResearchRecommendationStore {
           bets.push({ id: betId, decisionId: decision.originDecisionId, originDecisionId: decision.originDecisionId, executionDecisionId: id,
             effectiveExecutionDecisionId: id, portfolioId, matchId: job.matchId, family: decision.family, modelVersion: decision.modelVersion,
             market: decision.market, selection: decision.selection, odds: quote.odds, stakeCents, snapshot: evidence, placedAt: createdAt, status: 'PENDING' });
-          finalChecks.push({ job, token: item.leaseToken, quote, observed, quoteCheckedAt,
-            family: decision.family, marketPolicy: plan.policy.descriptor.familyC?.marketPolicyVersion });
         }
+        if (action === 'BET' || archivedSelections) finalChecks.push({ job, token: item.leaseToken, quote, observed, quoteCheckedAt,
+          family: decision.family, marketPolicy: plan.policy.descriptor.familyC?.marketPolicyVersion });
       }
       for (const entry of finalChecks) this.assertLease(entry.job, entry.token, this.clock().getTime());
       for (const jobId of new Set(plans.map((plan) => plan.job.id))) {
@@ -1093,6 +1111,40 @@ export class ResearchRecommendationStore {
     if (options.matchId) { filters.push('match_id=?'); args.push(options.matchId); }
     return rows(this.client, `SELECT id,match_id,policy_hash,run_id,kickoff_at,window_start_at,window_end_at,status,reason,claimed_at,created_at,updated_at
       FROM research_execution_jobs ${filters.length ? 'WHERE ' + filters.join(' AND ') : ''} ORDER BY created_at DESC,id LIMIT ?`, [...args, limit]);
+  }
+
+  /** Existing immutable decisions are the record for recommendations saved without a stake. */
+  async listNightlyOpportunityArchives(options: { family?: ResearchFamily; matchId?: string; from?: string; until?: string;
+    offset?: number; limit?: number } = {}) {
+    const offset = options.offset ?? 0, limit = options.limit ?? 50;
+    if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 1000) {
+      throw new Error('Invalid nightly archive pagination');
+    }
+    if (!await this.hasSchema()) return { rows: [], total: 0, offset, limit };
+    const filters = ["saved.type='object'", "json_extract(saved.value,'$.confidence')='LOW'"], args: Array<string | number> = [];
+    if (options.family) { filters.push('d.family=?'); args.push(options.family); }
+    if (options.matchId) { filters.push('j.match_id=?'); args.push(options.matchId); }
+    if (options.from) { filters.push('j.kickoff_at>=?'); args.push(iso(options.from)); }
+    if (options.until) { filters.push('j.kickoff_at<?'); args.push(iso(options.until)); }
+    const result = await rows(this.client, `WITH saved_opportunities AS (
+      SELECT d.id,d.family,d.model_version,j.match_id,j.kickoff_at,d.created_at,saved.key AS selection_index,saved.value AS selection_json,
+        json_extract(d.snapshot_json,'$.homeTeamName') AS home_team_name,
+        json_extract(d.snapshot_json,'$.awayTeamName') AS away_team_name,
+        json_extract(d.snapshot_json,'$.competition') AS competition
+      FROM research_execution_decisions d JOIN research_execution_inputs i ON i.id=d.input_id
+      JOIN research_execution_jobs j ON j.id=i.job_id JOIN json_each(d.snapshot_json,'$.archivedSelections') saved
+      WHERE ${filters.join(' AND ')}
+    ), matching_count AS (SELECT COUNT(*) AS total FROM saved_opportunities), requested_page AS (
+      SELECT * FROM saved_opportunities ORDER BY kickoff_at DESC,created_at DESC,id DESC,selection_index LIMIT ? OFFSET ?
+    )
+    SELECT * FROM matching_count LEFT JOIN requested_page ON 1=1
+    ORDER BY kickoff_at DESC,created_at DESC,id DESC,selection_index`, [...args, limit, offset]);
+    return { rows: result.filter(row => row.id).map(row => ({
+      id: `nightly-archive:${row.id}:${row.selectionIndex}`, matchId: row.matchId, family: row.family,
+      selection: row.selection.selection, classification: 'LOW' as const, origin: 'NIGHTLY' as const, createdAt: row.createdAt,
+      snapshot: { ...row.selection, kickoffAt: row.kickoffAt, competition: row.competition, modelVersion: row.modelVersion,
+        matchLabel: row.homeTeamName && row.awayTeamName ? `${row.homeTeamName} – ${row.awayTeamName}` : row.matchId },
+    })), total: Number(result[0].total), offset, limit };
   }
 
   async listDecisions(options: { policyHash?: string; runId?: string; matchId?: string; limit?: number; fullSnapshot?: boolean } = {}): Promise<any[]> {

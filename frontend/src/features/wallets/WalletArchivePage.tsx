@@ -7,6 +7,7 @@ import { useWalletArchive } from './useWalletArchive';
 import ArchiveSummary from './ArchiveSummary';
 import QualityFilters, { qualityLabel } from './QualityFilters';
 import WalletBetEvidence from './WalletBetEvidence';
+import NightlyOpportunityArchive from './NightlyOpportunityArchive';
 import '../prediction-archive/prediction-archive.css';
 import './wallet-archive.css';
 
@@ -23,6 +24,7 @@ export default function WalletArchivePage() {
   const [qualities, setQualities] = useState<string[]>([]);
   const [selectedBetId, setSelectedBetId] = useState<string | null>(null);
   const [offset, setOffset] = useState(0);
+  const [opportunityRevision, setOpportunityRevision] = useState(0);
   const invalidDates = !!from && !!to && from > to;
   const { data, loading, error, refresh } = useWalletArchive({ model, status, from: invalidDates ? '' : from, to: invalidDates ? '' : to, qualities, offset, limit: 200 });
   const rows = data?.rows || [];
@@ -33,7 +35,7 @@ export default function WalletArchivePage() {
   const reset = () => { setModel('all'); setStatus('all'); setFrom(''); setTo(''); setQualities([]); changed(); };
   return <div className="app-wallet-page pa-page wallet-archive" aria-busy={loading}>
     <header className="app-wallet-head"><div><h1>Archivio</h1><p>Giocate, classificazioni registrate e risultati. Deterministico (Modello A) e machine learning (Modello C).</p></div>
-      <button type="button" className="fp-btn fp-btn-ghost" disabled={loading} onClick={refresh}>Aggiorna archivio</button>
+      <button type="button" className="fp-btn fp-btn-ghost" disabled={loading} onClick={() => { refresh(); setOpportunityRevision(value => value + 1); }}>Aggiorna archivio</button>
     </header>
     <section className="wallet-archive__played" aria-label="Giocate registrate"><CircleDollarSign size={24} aria-hidden="true" /><div><strong>Giocate</strong><small>Deterministico (Modello A) e machine learning (Modello C)</small></div>
       <span className="pa-tab__count">{ready ? data.total : '—'}</span></section>
@@ -71,5 +73,7 @@ export default function WalletArchivePage() {
       </nav>}
       {selectedBet && <WalletBetEvidence key={selectedBet.id} bet={selectedBet} onClose={() => setSelectedBetId(null)} />}
     </>}
+    {!invalidDates && (!qualities.length || qualities.includes('LOW')) && <NightlyOpportunityArchive
+      key={`${model}:${from}:${to}`} model={model} from={from} to={to} revision={opportunityRevision} />}
   </div>;
 }

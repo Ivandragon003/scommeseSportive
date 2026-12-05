@@ -47,8 +47,9 @@ function RecordedAdvice({ decision, renderActions }: { decision: RecordedModelAd
   const packet = decision.recommendationPacket;
   const selected = packet?.selected;
   const blockedExecution = decision.action === 'ABSTAIN' && executionBlocks.has(decision.reason || '');
+  const archivedLow = decision.action === 'ABSTAIN' && decision.reason === 'low_confidence_archive_only';
   const technical = !packet || (decision.action === 'BET' && !selected) || (decision.action === 'ABSTAIN'
-    && !blockedExecution && !(sportingAbstentions.has(decision.reason || '') && !selected && packet.decisionStatus === 'NO_BET'));
+    && !blockedExecution && !archivedLow && !(sportingAbstentions.has(decision.reason || '') && !selected && packet.decisionStatus === 'NO_BET'));
   const validSelection = !technical && !!selected && (!decision.selection || decision.selection === selected.selection);
   const quote = validSelection ? archivedQuote(decision) : null;
   const funded = !!decision.betId;
@@ -61,7 +62,7 @@ function RecordedAdvice({ decision, renderActions }: { decision: RecordedModelAd
   return <>
     <p className="match-model-advice__origin">Decisione Nightly archiviata</p>
     <h3>{validSelection ? selected.selectionLabel || fmtSelection(selected.selection)
-      : technical || selected ? 'Valutazione non utilizzabile' : 'Nessuna giocata consigliata'}</h3>
+      : archivedLow ? 'Opportunità salvata' : technical || selected ? 'Valutazione non utilizzabile' : 'Nessuna giocata consigliata'}</h3>
     {validSelection && blockedExecution && <p>Il modello ha consigliato questa giocata, ma non è stata registrata.</p>}
     {decision.reason && <p>{reasonLabel(decision.reason)}</p>}
     {technical && !decision.reason && <p>La valutazione non è stata completata o non ha superato i controlli.</p>}

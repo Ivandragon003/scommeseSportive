@@ -1,7 +1,7 @@
 import { buildWalletArchive, parseArchiveQuery, readWalletArchiveRows } from '../services/WalletArchiveService';
 import { Router, Request, Response } from 'express';
 import { buildResearchOverview } from '../research/ResearchOverview';
-import { buildResearchComparison } from '../research/ResearchComparison';
+import { buildResearchComparison, comparisonPeriod } from '../research/ResearchComparison';
 import { buildAppWallets, isAppWalletQueryError, parseAppWalletQuery, targetsAppWallet } from '../services/AppWalletService';
 import { readEffectiveResearchDecisions, projectAutomaticRecommendationA } from '../research/ResearchRecommendationView';
 import { inspectPendingResearchSettlements, settleResearchBets } from '../research/ResearchRuntime';
@@ -2116,6 +2116,31 @@ router.post('/research/challenger-preview', async (req: Request, res: Response) 
   } catch {
     return res.status(503).json({ success: false, error: 'Anteprima del modello C temporaneamente non disponibile.' });
   }
+});
+
+router.get('/wallets/opportunities/nightly', async (req: Request, res: Response) => {
+  const { matchId, family, from, to, offset: offsetText, limit: limitText } = req.query;
+  const pageNumber = (value: unknown, fallback: number) => value === undefined ? fallback
+    : typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
+  const offset = pageNumber(offsetText, 0), limit = pageNumber(limitText, 50);
+  const invalid = () => res.status(400).json({ success: false, error: 'Filtri archivio Nightly non validi.' });
+  if ((matchId !== undefined && (typeof matchId !== 'string' || !matchId.trim() || matchId.length > 200))
+    || (family !== undefined && family !== 'A' && family !== 'C')
+    || (from !== undefined && (typeof from !== 'string' || !from))
+    || (to !== undefined && (typeof to !== 'string' || !to))
+    || !Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 1000) return invalid();
+  const firstDay = typeof from === 'string' ? from : undefined, lastDay = typeof to === 'string' ? to : undefined;
+  let period: ReturnType<typeof comparisonPeriod> | undefined;
+  if (firstDay || lastDay) {
+    try { period = comparisonPeriod({ period: 'custom', from: firstDay || lastDay, to: lastDay || firstDay }, new Date()); }
+    catch { return invalid(); }
+  }
+  try {
+    const data = await db.recommendations.listNightlyOpportunityArchives({ family: family === 'A' || family === 'C' ? family : undefined,
+      matchId: typeof matchId === 'string' ? matchId.trim() : undefined, offset, limit,
+      from: firstDay ? period?.from : undefined, until: lastDay ? period?.to : undefined });
+    return res.json({ success: true, data });
+  } catch { return res.status(503).json({ success: false, error: 'Archivio Nightly temporaneamente non disponibile.' }); }
 });
 
 // User-confirmed manual bets have separate immutable origins; these routes never run Nightly.

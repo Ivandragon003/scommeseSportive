@@ -626,6 +626,19 @@ test('C never promotes a secondary opportunity when the principal has an invalid
   }
 });
 
+test('dynamic preparation passes a worthwhile Low to the archive even if its stake percentage cannot be placed', async t => {
+  const principal = opportunity({ confidence: 'LOW', expectedValue: 50, suggestedStakePercent: 1.531 });
+  const secondary = opportunity({ selection: 'draw', marketName: 'Pareggio', bookmakerOdds: 4, confidence: 'LOW', expectedValue: 10 });
+  t.mock.method(ValueBettingEngine.prototype, 'analyzeMarketsWithVigRemoval', () => [secondary, principal]);
+  const f = executionModeFixture('dynamicMode', { selected: principal }), predict = f.predictionService.predict;
+  f.predictionService.predict = async (...args) => ({ ...await predict(...args), valueOpportunities: [principal] });
+  const { decisions, inputSnapshot } = await f.runtime.prepare(f.job);
+  assert.equal(inputSnapshot.forecasts.C.recommendation.selected.selection, 'homeWin');
+  for (const decision of decisions) {
+    assert.deepEqual(decision.selections.map(({ selection, confidence }) => [selection, confidence]), [['homeWin', 'LOW']]);
+  }
+});
+
 test('C never promotes a secondary opportunity when the archived principal quote mismatches', async t => {
   const secondary = opportunity({ selection: 'draw', marketName: 'Pareggio', bookmakerOdds: 4, expectedValue: 10 });
   const principal = opportunity({ expectedValue: 50, bookmakerOdds: 3 });

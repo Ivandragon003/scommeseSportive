@@ -3,8 +3,10 @@ import { selectOption } from '../../testSelect';
 import WalletArchivePage from '../prediction-archive/PredictionArchivePage';
 import { getWalletArchive, WalletArchiveData } from '../../utils/walletApi';
 import API from '../../utils/api';
+import { getNightlyOpportunities } from '../../utils/nightlyOpportunityApi';
 
 jest.mock('../../utils/walletApi');
+jest.mock('../../utils/nightlyOpportunityApi');
 jest.mock('../../utils/api', () => ({ __esModule: true, default: { get: jest.fn(), post: jest.fn() } }));
 const mockedArchive = getWalletArchive as jest.MockedFunction<typeof getWalletArchive>;
 const summary = { total: 2, settled: 1, open: 1, won: 1, lost: 0, void: 0, missingProfit: false, wonCents: 12345, lostCents: 0, netCents: 12345 };
@@ -12,7 +14,9 @@ const data: WalletArchiveData = { summary, byClassification: [{ ...summary, qual
   rows: [{ id: 'baseline:old', family: 'A', historical: true, portfolioId: 'legacy_deterministic_A', matchId: 'old', modelVersion: '', matchLabel: 'Old Home – Old Away', market: '1x2', selection: 'homeWin', odds: 2, stakeCents: 1000, profitCents: 1000, status: 'WON', createdAt: '2026-10-20T10:00:00Z', classification: 'HIGH' },
     { id: 'current-c', family: 'C', portfolioId: 'shadow_C', matchId: 'c1', modelVersion: 'C-test', matchLabel: 'Alpha – Beta', market: 'totals', selection: 'under25', odds: 2.5, stakeCents: 1000, status: 'PENDING', createdAt: '2026-11-01T10:00:00Z', classification: 'LOW' }],
 };
-beforeEach(() => { jest.clearAllMocks(); mockedArchive.mockResolvedValue(data); window.history.replaceState({}, '', '/prediction-archive'); });
+beforeEach(() => { jest.clearAllMocks(); mockedArchive.mockResolvedValue(data);
+  (getNightlyOpportunities as jest.Mock).mockResolvedValue({ rows: [], total: 0, offset: 0, limit: 50 });
+  window.history.replaceState({}, '', '/prediction-archive'); });
 
 test('renders server totals and labels all deterministic records as A without a separate historical model', async () => {
   render(<WalletArchivePage />); await screen.findByText('Old Home – Old Away');
@@ -71,4 +75,21 @@ test('does not present a failed backend calculation as an empty archive', async 
   render(<WalletArchivePage />); expect((await screen.findByRole('alert')).textContent).toContain('archivio');
   expect(screen.queryByRole('region', { name: 'Riepilogo giocate' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Riprova' })); await screen.findByText('Alpha – Beta');
+});
+
+test('exposes saved Nightly LOW quotes separately from funded bets and follows model and date filters', async () => {
+  (getNightlyOpportunities as jest.Mock).mockResolvedValue({ rows: [{ id: 'low-a', family: 'A', matchId: 'm-low',
+    selection: 'over25', classification: 'LOW', origin: 'NIGHTLY', createdAt: '2026-12-05T03:00:00Z',
+    snapshot: { matchLabel: 'Saved Home – Saved Away', quote: { odds: 2.15, bookmaker: 'Real Bookmaker', capturedAt: '2026-12-05T03:00:00Z', source: 'odds_api' } } }], total: 1, offset: 0, limit: 50 });
+  render(<WalletArchivePage />);
+  const saved = await screen.findByRole('region', { name: 'Opportunità LOW della Nightly' });
+  expect(await within(saved).findByText('Saved Home – Saved Away')).toBeTruthy();
+  expect(within(saved).getByText('Quota conservata: 2.15 · Real Bookmaker')).toBeTruthy();
+  expect(within(saved).queryByRole('button', { name: /gioca/i })).toBeNull();
+  selectOption(screen.getByLabelText('Modello'), 'C');
+  fireEvent.change(screen.getByLabelText('Da'), { target: { value: '2026-12-01' } });
+  await waitFor(() => expect(getNightlyOpportunities).toHaveBeenLastCalledWith(expect.objectContaining({ family: 'C', from: '2026-12-01', offset: 0 }), expect.anything()));
+  fireEvent.click(screen.getByRole('button', { name: 'High', exact: true }));
+  expect(screen.queryByRole('region', { name: 'Opportunità LOW della Nightly' })).toBeNull();
+  expect(API.post).not.toHaveBeenCalled();
 });

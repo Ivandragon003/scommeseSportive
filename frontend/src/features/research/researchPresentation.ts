@@ -68,6 +68,7 @@ const DECISION_REASONS: Record<string, string> = {
   prudential_ev_below_threshold: 'Valore prudenziale sotto la soglia richiesta.',
   prudential_value_threshold_required: 'Soglie di valore centrale o prudenziale non superate.',
   insufficient_virtual_capital: 'Capitale virtuale disponibile insufficiente.',
+  low_confidence_archive_only: 'Affidabilità bassa. Quota archiviata senza puntata.',
   virtual_exposure_limit: 'Limite di esposizione del portafoglio raggiunto.',
   one_bet_per_portfolio_match: 'Partita già registrata in questo portafoglio.',
   main_requires_active_champion: 'Il portafoglio principale richiede un Champion e un mercato attivi.',
