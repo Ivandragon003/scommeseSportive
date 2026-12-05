@@ -123,7 +123,10 @@ export async function runRecommendationNightly(db: RecommendationDb, options: Op
     await renewal;
     outstanding.delete(job.id);
     try {
-      await db.recommendations.finishJob(job.id, job.leaseToken, { status, reason: code });
+      const finished = await db.recommendations.finishJob(job.id, job.leaseToken, { status, reason: code });
+      if (code !== 'match_started' && finished?.reason === 'match_started') {
+        summary.missedMatches++; reason('match_started');
+      }
     } catch (error) {
       outstanding.set(job.id, job);
       throw error;
@@ -244,6 +247,10 @@ export async function runRecommendationNightly(db: RecommendationDb, options: Op
       }
       try {
         const item = await runtime!.prepare(job);
+        if (clock().getTime() >= Date.parse(job.kickoffAt)) {
+          summary.missedMatches++; reason('match_started');
+          await finish(job, 'SKIPPED', 'match_started'); continue;
+        }
         if (item.jobId !== job.id || item.leaseToken !== job.leaseToken || item.originInputId !== job.originInputId) {
           throw new Error('recommendation_job_identity_invalid');
         }
@@ -297,7 +304,10 @@ export async function runRecommendationNightly(db: RecommendationDb, options: Op
     if (leaseLost) throw new Error('recommendation_lease_lost');
     // The store rechecks time, shared prices, identity and policy-specific admission in the transaction.
     failedStage = 'commit';
-    await db.recommendations.commitBatch(prepared, clock());
+    const committed = await db.recommendations.commitBatch(prepared, clock());
+    const missedAtCommit = committed.missedJobs?.length ?? 0;
+    summary.missedMatches += missedAtCommit;
+    if (missedAtCommit) summary.reasonCounts.match_started = (summary.reasonCounts.match_started ?? 0) + missedAtCommit;
     failedStage = 'setup_or_preparation';
     outstanding.clear();
     summary.quota = runtime?.getQuotaStatus() ?? summary.quota;

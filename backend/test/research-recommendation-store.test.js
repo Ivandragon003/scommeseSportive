@@ -982,3 +982,125 @@ test('recommendation commit retries a closed remote stream after a busy lazy BEG
     assert.equal(await count(f.client, 'research_execution_inputs'), 1);
   } finally { await f.close(); }
 });
+
+
+async function nearKickoffCohort(f) {
+  const early = new Date(Date.parse(START) + 60000).toISOString();
+  f.fixtures[0].kickoffAt = early;
+  await f.client.execute({ sql: 'UPDATE matches SET date=? WHERE match_id=?', args: [early, f.fixtures[0].matchId] });
+  const jobs = (await claim(f)).jobs;
+  return { early, jobs, commits: jobs.map(job => prepared(f, job)) };
+}
+
+test('kickoff-capped renewal isolates an exact-boundary expiry and cleanup releases only that owner', async () => {
+  const f = await setup({ matches: 2 });
+  try {
+    const { early, jobs, commits } = await nearKickoffCohort(f);
+    f.setTime(early);
+    assert.equal(await f.execution.renewLeases(jobs), true);
+    const closed = await f.execution.finishJob(jobs[0].id, jobs[0].leaseToken, { status: 'ERROR', reason: 'cleanup' });
+    assert.equal(closed.status, 'SKIPPED'); assert.equal(closed.reason, 'match_started');
+    assert.equal(closed.leaseToken, null); assert.equal(closed.leaseExpiresAt, null);
+    const result = await f.execution.commitBatch(commits.slice(1));
+    assert.equal(result.bets.length, 2);
+    assert.equal(await originalRecords(f.client), f.originalBeforeMigration);
+  } finally { await f.close(); }
+});
+
+test('commit drops only a fixture crossing kickoff during final fencing and replans the future cohort atomically', async () => {
+  const f = await setup({ matches: 2 });
+  try {
+    const { early, commits } = await nearKickoffCohort(f);
+    const transact = f.research.runResearchTransaction.bind(f.research);
+    let crossed = false;
+    f.research.runResearchTransaction = (work, beforeCommit, options) => transact(work, () => {
+      if (!crossed && beforeCommit) { crossed = true; f.setTime(early); }
+      beforeCommit?.();
+    }, options);
+    const result = await f.execution.commitBatch(commits);
+    assert.equal(crossed, true); assert.equal(result.missedJobs.length, 1);
+    assert.equal(result.bets.length, 2); assert.equal(result.decisions.length, 2);
+    assert.ok(result.bets.every(bet => bet.matchId === f.fixtures[1].matchId));
+    assert.equal(await count(f.client, 'research_execution_inputs'), 1);
+    assert.equal((await f.research.listLedger()).filter(row => row.event === 'STAKE').length, 2);
+    assert.equal((await f.execution.commitBatch(commits)).bets.length, 2);
+    assert.equal(await count(f.client, 'research_bets'), 2);
+  } finally { await f.close(); }
+});
+
+for (const fault of ['stolen', 'expired_before_kickoff', 'database']) test(`kickoff isolation fails closed for ${fault}`, async () => {
+  const f = await setup({ matches: 2 });
+  try {
+    const { early, jobs, commits } = await nearKickoffCohort(f);
+    if (fault === 'stolen') await f.client.execute({ sql: 'UPDATE research_execution_jobs SET lease_token=? WHERE id=?', args: ['new-owner', jobs[0].id] });
+    if (fault === 'expired_before_kickoff') await f.client.execute({ sql: 'UPDATE research_execution_jobs SET lease_expires_at=? WHERE id=?', args: [START, jobs[0].id] });
+    if (fault === 'database') {
+      const transact = f.research.runResearchTransaction.bind(f.research);
+      f.research.runResearchTransaction = (work, check, options) => transact(work, () => {
+        check?.(); throw Object.assign(new Error('private database fault'), { code: 'SERVER_ERROR' });
+      }, options);
+    }
+    f.setTime(early);
+    await assert.rejects(f.execution.commitBatch(commits), /lease|database/i);
+    assert.equal(await count(f.client, 'research_execution_inputs'), 0);
+    assert.equal(await count(f.client, 'research_bets'), 0);
+    if (fault !== 'database') {
+      assert.equal(await f.execution.renewLeases(jobs), false);
+      await assert.rejects(f.execution.finishJob(jobs[0].id, jobs[0].leaseToken, { status: 'SKIPPED', reason: 'match_started' }), /lease/i);
+    }
+  } finally { await f.close(); }
+});
+
+
+test('kickoff isolation never replays when rollback acknowledgement is lost', async () => {
+  const f = await setup({ matches: 2 });
+  try {
+    const { early, commits } = await nearKickoffCohort(f);
+    const transact = f.research.runResearchTransaction.bind(f.research);
+    const open = f.client.transaction.bind(f.client);
+    let writes = 0;
+    f.client.transaction = async mode => {
+      const tx = await open(mode);
+      if (mode === 'write') {
+        writes++;
+        const rollback = tx.rollback.bind(tx);
+        tx.rollback = async () => { await rollback(); throw new Error('rollback acknowledgement lost'); };
+      }
+      return tx;
+    };
+    f.research.runResearchTransaction = (work, beforeCommit, options) => transact(work, () => {
+      if (beforeCommit) f.setTime(early);
+      beforeCommit?.();
+    }, options);
+    await assert.rejects(f.execution.commitBatch(commits), /match started/i);
+    assert.equal(writes, 1);
+    assert.equal(await count(f.client, 'research_execution_inputs'), 0);
+    assert.equal(await count(f.client, 'research_bets'), 0);
+  } finally { await f.close(); }
+});
+
+
+test('kickoff replan rechecks the original surviving quotes and cannot refresh an expired price', async () => {
+  const f = await setup({ matches: 2 });
+  try {
+    const { early, commits } = await nearKickoffCohort(f);
+    const originalTime = new Date(Date.parse(START) - 299000).toISOString();
+    const future = commits[1];
+    for (const quote of [...future.inputSnapshot.quotes, ...future.decisions.map(decision => decision.quote)]) {
+      quote.capturedAt = originalTime; quote.updatedAt = originalTime;
+    }
+    const frozen = JSON.stringify(future);
+    const transact = f.research.runResearchTransaction.bind(f.research);
+    let crossed = false;
+    f.research.runResearchTransaction = (work, beforeCommit, options) => transact(work, () => {
+      if (!crossed && beforeCommit) { crossed = true; f.setTime(early); }
+      beforeCommit?.();
+    }, options);
+    const result = await f.execution.commitBatch(commits);
+    assert.equal(result.missedJobs.length, 1);
+    assert.equal(result.bets.length, 0);
+    assert.ok(result.decisions.every(decision => decision.reason === 'real_fresh_quote_required'));
+    assert.equal(JSON.stringify(future), frozen);
+    assert.equal((await f.research.listLedger()).filter(row => row.event === 'STAKE').length, 0);
+  } finally { await f.close(); }
+});

@@ -156,7 +156,7 @@ export class ResearchStore {
   }
 
   private async write<T>(work: (tx: Transaction) => Promise<T>, beforeCommit?: () => void,
-    options: { retryBusy?: boolean } = {}): Promise<T> {
+    options: { retryBusy?: boolean; onRollback?: (error: unknown) => void } = {}): Promise<T> {
     await this.ensureGuards();
     const isBusy = (error: unknown) => typeof error === 'object' && error !== null && 'code' in error
       && error.code === 'SQLITE_BUSY';
@@ -191,6 +191,7 @@ export class ResearchStore {
           // A lost connection can leave the outcome unknown. Replay only an explicit SQLite lock
           // after the driver acknowledges rollback on a still-open transaction.
           const rolledBack = !tx.closed && await tx.rollback().then(() => true, () => false);
+          if (rolledBack) options.onRollback?.(error);
           retry = !!options.retryBusy && replay < 2 && isBusy(error) && rolledBack;
           if (!retry) throw error;
         } finally { tx.close(); }
@@ -214,7 +215,7 @@ export class ResearchStore {
 
   /** Share one financial write queue with additive virtual-execution policies. */
   async runResearchTransaction<T>(work: (tx: Transaction) => Promise<T>, beforeCommit?: () => void,
-    options: { retryBusy?: boolean } = {}): Promise<T> {
+    options: { retryBusy?: boolean; onRollback?: (error: unknown) => void } = {}): Promise<T> {
     return this.write(work, beforeCommit, options);
   }
 

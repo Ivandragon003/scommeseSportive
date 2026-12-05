@@ -838,7 +838,14 @@ riguarda soltanto quell'archivio e non limita le nuove selezioni finanziate.
 Il salvataggio dei nuovi job ordinari raggruppa le letture e gli INSERT
 con `Transaction.batch` nella stessa transazione, mantenendo validatori,
 deduplicazione e controlli finali su lease, kickoff e freschezza delle quote.
-Un errore annulla l'intero gruppo. Questo riduce i passaggi HTTP delle
+Se una partita inizia durante la preparazione, il rinnovo o il commit,
+la sua lease tagliata al kickoff viene chiusa con `SKIPPED / match_started`;
+le altre partite future proseguono. Se il confine viene attraversato dentro
+la transazione, il tentativo viene annullato e, solo dopo conferma del rollback,
+l'allocazione globale viene ricalcolata sulle superstiti con gli stessi snapshot.
+Le quote vengono ricontrollate senza nuovi download. Una lease rubata o scaduta
+prima del kickoff e gli errori DB restano bloccanti per l'intero gruppo.
+Gli altri errori annullano l'intero gruppo. Questo riduce i passaggi HTTP delle
 [transazioni interattive libSQL](https://docs.turso.tech/sdk/ts/reference#interactive-transactions),
 per cui Turso documenta un timeout di cinque secondi; non aumenta quel limite
 e conserva il limite C di una principale per partita. Anche il recupero tecnico a stake dinamico

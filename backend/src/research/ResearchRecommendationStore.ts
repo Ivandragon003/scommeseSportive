@@ -47,6 +47,12 @@ export type RecommendationCommit = {
   inputSnapshot: Record<string, any>; decisions: RecommendationDecision[];
 };
 
+/** Only a kickoff-capped lease still held by this exact owner is an ordinary expiry. */
+class ExecutionMatchStarted extends Error {
+  rollbackConfirmed = false;
+  constructor(readonly jobId: string, readonly leaseToken: string) { super('Execution match started'); }
+}
+
 type Executor = Pick<Client, 'execute'> | Pick<Transaction, 'execute'>;
 const iso = (value: string | Date | number): string => {
   if (typeof value === 'string' && !/(?:z|[+-]\d{2}:\d{2})$/i.test(value)) throw new Error('Execution timestamp requires timezone');
@@ -450,7 +456,14 @@ export class ResearchRecommendationStore {
     });
   }
 
+  private startedWhileOwned(job: any, token: string, now: number): boolean {
+    return !!job && job.status === 'CLAIMED' && job.leaseToken === token
+      && now >= Date.parse(job.kickoffAt) && Date.parse(job.leaseExpiresAt) >= Date.parse(job.kickoffAt)
+      && Date.parse(job.windowEndAt) >= Date.parse(job.kickoffAt);
+  }
+
   private assertLease(job: any, token: string, now: number): void {
+    if (this.startedWhileOwned(job, token, now)) throw new ExecutionMatchStarted(job.id, token);
     if (!job || job.status !== 'CLAIMED' || job.leaseToken !== token || now >= Date.parse(job.leaseExpiresAt)) throw new Error('Execution job lease lost');
     if (now < Date.parse(job.windowStartAt) || now >= Date.parse(job.windowEndAt) || now >= Date.parse(job.kickoffAt)) throw new Error('Execution commit window closed');
   }
@@ -477,6 +490,9 @@ export class ResearchRecommendationStore {
       const updates: { sql: string; args: any[] }[] = [];
       for (const requested of jobs) {
         const job = byId.get(requested.id), now = this.clock().getTime();
+        // The kickoff cap is not a stolen or abandoned lease. Terminal cleanup is
+        // performed by finishJob/commitBatch without poisoning future siblings.
+        if (this.startedWhileOwned(job, requested.leaseToken, now)) continue;
         try { this.assertLease(job, requested.leaseToken, now); } catch { allOwned = false; continue; }
         const expires = iso(Math.min(now + Math.max(1000, Math.min(leaseMs, 900000)), Date.parse(job.windowEndAt), Date.parse(job.kickoffAt)));
         updates.push({ sql: 'UPDATE research_execution_jobs SET lease_expires_at=?,updated_at=? WHERE id=? AND lease_token=?',
@@ -497,7 +513,9 @@ export class ResearchRecommendationStore {
     return this.research.runResearchTransaction(async (tx) => {
       const job = await first(tx, 'SELECT * FROM research_execution_jobs WHERE id=?', [jobId]);
       if (job?.status === 'COMPLETED') return job;
-      this.assertLease(job, leaseToken, this.clock().getTime());
+      const at = this.clock().getTime();
+      if (this.startedWhileOwned(job, leaseToken, at)) outcome = { status: 'SKIPPED', reason: 'match_started' };
+      else this.assertLease(job, leaseToken, at);
       await tx.execute({ sql: 'UPDATE research_execution_jobs SET status=?,reason=?,lease_token=NULL,lease_expires_at=NULL,updated_at=? WHERE id=? AND lease_token=?',
         args: [outcome.status, outcome.reason, iso(this.clock()), jobId, leaseToken] });
       return first(tx, 'SELECT * FROM research_execution_jobs WHERE id=?', [jobId]);
@@ -763,6 +781,24 @@ export class ResearchRecommendationStore {
   }
 
   async commitBatch(prepared: RecommendationCommit[], now: string | Date = this.clock()): Promise<any> {
+    // Any crossing detected even at the last pre-commit fence rolls the entire
+    // attempt back. Rebuild the same global allocation for the surviving cohort;
+    // never refresh its quotes or retain partial wallet writes.
+    let active = prepared;
+    const missedJobs: any[] = [];
+    for (;;) {
+      try { return { ...await this.commitBatchAttempt(active, now), missedJobs }; }
+      catch (error) {
+        if (!(error instanceof ExecutionMatchStarted) || !error.rollbackConfirmed) throw error;
+        const expired = active.find(item => item.jobId === error.jobId && item.leaseToken === error.leaseToken);
+        if (!expired) throw error;
+        missedJobs.push(await this.finishJob(error.jobId, error.leaseToken, { status: 'SKIPPED', reason: 'match_started' }));
+        active = active.filter(item => item !== expired);
+      }
+    }
+  }
+
+  private async commitBatchAttempt(prepared: RecommendationCommit[], now: string | Date): Promise<any> {
     iso(now); if (!prepared.length) return { decisions: [], bets: [], jobs: [] };
     if (new Set(prepared.map((item) => item.jobId)).size !== prepared.length) throw new Error('Duplicate execution job in batch');
     await this.ensureGuards();
@@ -801,6 +837,9 @@ export class ResearchRecommendationStore {
         if (predatesChallengerReset(job.createdAt, cutoff)) throw new Error('Execution job predates challenger history reset');
         const ordered = [...item.decisions].sort((a, b) => a.family.localeCompare(b.family));
         const decisionsHash = researchHash(ordered), inputHash = researchHash(item.inputSnapshot);
+        // Replaying the original batch after an isolated kickoff must not revive
+        // that terminal job or prevent replay of its already committed siblings.
+        if (job.status === 'SKIPPED' && job.reason === 'match_started') continue;
         if (job.status === 'COMPLETED') {
           const stored = await first(tx, 'SELECT id,input_hash,decisions_hash,origin_input_id FROM research_execution_inputs WHERE job_id=?', [job.id]);
           if (!stored || stored.inputHash !== inputHash || stored.decisionsHash !== decisionsHash || stored.originInputId !== item.originInputId) throw new Error('Completed execution evidence is immutable');
@@ -983,7 +1022,9 @@ export class ResearchRecommendationStore {
         const at = this.clock().getTime(); this.assertLease(entry.job, entry.token, at);
         if (entry.quote && this.quoteReason(entry.quote, entry.observed, at, Date.parse(entry.job.kickoffAt), entry.family, entry.marketPolicy)) throw new Error('Execution quote expired before commit');
       }
-    }, { retryBusy: true });
+    }, { retryBusy: true, onRollback: error => {
+      if (error instanceof ExecutionMatchStarted) error.rollbackConfirmed = true;
+    } });
   }
 
   async listJobs(options: { policyHash?: string; runId?: string; matchId?: string; limit?: number } = {}): Promise<any[]> {

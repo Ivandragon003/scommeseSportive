@@ -32,7 +32,7 @@ async function fixture(t, options = {}) {
     await client.executeMultiple(readFileSync(join(__dirname, '../migrations', migration), 'utf8'));
   }
   await client.execute('CREATE TABLE matches(match_id TEXT PRIMARY KEY,date TEXT,home_goals INTEGER,away_goals INTEGER)');
-  const clock = () => new Date(START), research = new ResearchStore(client, async () => {}, { now: clock });
+  const clock = options.clock ?? (() => new Date(START)), research = new ResearchStore(client, async () => {}, { now: clock });
   const recommendations = new ResearchRecommendationStore(client, async () => {}, { research, now: clock });
   const baseline = baselineManifest();
   // Isolated admission fixtures carry the policy's identity; they do not load or evaluate the real model.
@@ -71,6 +71,7 @@ async function fixture(t, options = {}) {
   } };
   const runtime = { beginCohort: () => { counters.cohorts++; }, getQuotaStatus: () => ({ remaining: 187 }), prepare: async (job) => {
     counters.executionPreparations++;
+    await options.onPrepare?.(job);
     if (options.delay) await new Promise((resolve) => setTimeout(resolve, options.delay));
     if (options.prepareError) throw Object.assign(new Error('private URL must never be logged'), { code: 'odds_transport_failed' });
     const shared = quote();
@@ -666,4 +667,38 @@ test('finishing a failed fixture cannot race a renewal and discard the other fix
   const jobs = await f.recommendations.listJobs();
   assert.equal(jobs.find(job => job.matchId === 'fixture-0').status, 'ERROR');
   assert.equal(jobs.find(job => job.matchId === 'fixture-1').status, 'COMPLETED');
+});
+
+
+test('a kickoff reached during cohort preparation misses only that fixture and commits future recommendations', async t => {
+  let now = Date.parse(START);
+  const early = new Date(now + 60000).toISOString();
+  const f = await fixture(t, { clock: () => new Date(now), onPrepare: job => {
+    if (job.matchId === 'fixture-1') now = Date.parse(early);
+  } });
+  f.matches[0].date = early;
+  await f.client.execute({ sql: 'UPDATE matches SET date=? WHERE match_id=?', args: [early, 'fixture-0'] });
+  const summary = await execute(f);
+  assert.equal(summary.errors, 0); assert.equal(summary.missedMatches, 1);
+  assert.equal(summary.reasonCounts.match_started, 1);
+  assert.equal(summary.analyzedMatches, 1); assert.equal(summary.registeredBets, 2);
+  const jobs = await f.recommendations.listJobs({ runId: 'github-actions:fixture' });
+  assert.equal(jobs.find(job => job.matchId === 'fixture-0').status, 'SKIPPED');
+  assert.equal(jobs.find(job => job.matchId === 'fixture-1').status, 'COMPLETED');
+  assert.equal(f.counters.executionPreparations, 2);
+});
+
+
+test('a preparation that itself crosses kickoff is cleaned up without an error or blocking later fixtures', async t => {
+  let now = Date.parse(START);
+  const early = new Date(now + 60000).toISOString();
+  const f = await fixture(t, { clock: () => new Date(now), onPrepare: job => {
+    if (job.matchId === 'fixture-0') now = Date.parse(early);
+  } });
+  f.matches[0].date = early;
+  await f.client.execute({ sql: 'UPDATE matches SET date=? WHERE match_id=?', args: [early, 'fixture-0'] });
+  const summary = await execute(f);
+  assert.equal(summary.errors, 0); assert.equal(summary.missedMatches, 1);
+  assert.equal(summary.reasonCounts.match_started, 1);
+  assert.equal(summary.analyzedMatches, 1); assert.equal(summary.registeredBets, 2);
 });
