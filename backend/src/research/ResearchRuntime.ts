@@ -3,7 +3,7 @@ import { OddsApiService, OddsMatch } from '../services/OddsApiService';
 import { getConfiguredOddsApiKey } from '../services/odds-provider/providerRuntimeConfig';
 import { normalizeTeamForOdds, scoreFixtureCandidate } from '../services/odds-provider/oddsProviderUtils';
 import { researchProviderTeamNames, verifiedBookmakerNames } from './ResearchFixtureOdds';
-import { baselineManifest, buildForecastInput, ForecastInput, ResearchMatch, TOP5_COMPETITIONS } from './ForecastCore';
+import { baselineManifest, buildForecastInput, ForecastInput, ResearchMatch } from './ForecastCore';
 import { HybridArtifact, predictHybrid, validateArtifact } from './CatBoostModel';
 import { CalibrationSample, explainResearchDecision, ResearchQuote } from './ResearchEvaluation';
 import { GoalSettlement, normalizeScoreMatrix, scoreMatrixMarkets, settleGoalQuote } from './GoalSettlement';
@@ -15,11 +15,8 @@ import { researchHash } from './ResearchStore';
 import { buildProbabilityConfiguration } from './ProbabilityConfiguration';
 import { buildJointHeadProbabilityConfiguration } from './JointHeadConfiguration';
 import { jointHeadMarkets, restoreJointHeadSpread } from './JointHeadProbability';
-import { PreparedT15Job, quoteFreshnessReason, safeOddsFailureCode, T15Decision, T15Job, T15Scheduler, T15TickSummary } from './T15Scheduler';
-import { reconcileResearchMonitoring } from './ResearchMonitoring';
+import { PreparedT15Job, quoteFreshnessReason, safeOddsFailureCode, T15Decision, T15Job } from './T15Scheduler';
 import { rollbackUnhealthyChampion } from './ResearchLifecycle';
-import { randomUUID } from 'node:crypto';
-import { ResearchWorkerCoordinator, WorkerLease, WORKER_RENEWAL_MS } from './ResearchWorkerCoordinator';
 import { buildFrozenProspectiveObservations, FrozenProspectiveObservation } from './ResearchProspectiveEvidence';
 import { CHALLENGER_FEATURE_SCHEMA_VERSION, withChallengerFeatures, ChallengerFeatureBlock } from './ChallengerFeatures';
 import type { ChallengerExecutionDeployment } from './ResearchRecommendationPolicy';
@@ -244,22 +241,10 @@ function coherentMatrixProbabilities(matrix: number[][], probabilities: Record<s
 }
 
 export class ResearchRuntime {
-  readonly scheduler: T15Scheduler;
   private readonly clock: () => Date;
   private readonly odds: OddsFeed;
-  private lastFixtureSync = 0;
-  private lastSettlement = 0;
   private historyCache: { at: number; rows: ResearchMatch[] } | undefined;
   private readonly competitionRequests = new Map<string, { at: number; value: Promise<{ events: OddsMatch[]; capturedAt: string }> }>();
-  private timer: ReturnType<typeof setInterval> | undefined;
-  private heartbeatAt = 0;
-  private readonly errorRecordedAt = new Map<string, number>();
-  private tickRunning = false;
-  private lease: WorkerLease | null = null;
-  private readonly ownerId: string;
-  private readonly coordinator?: ResearchWorkerCoordinator;
-  private readonly onTick?: (summary: T15TickSummary) => void;
-  private claimedJobs: T15Job[] = [];
   private readonly nightly?: { quoteMaxAgeMs: number; minEv: number; minPrudentialEv: number };
   private readonly candidateVersionC?: string;
   private readonly allowChampionRollback: boolean;
@@ -272,19 +257,10 @@ export class ResearchRuntime {
   private readonly prospectiveSamples = new Map<string, { asOf: string; samples: CalibrationSample[] }>();
   private nightlyCohortId: string | undefined;
   private nightlyModelContext: Promise<RuntimeModelContext> | undefined;
-  private readonly state: { enabled: boolean; lastTick: T15TickSummary | null; lastError: string | null;
-    targetLeadMinutes: number; toleranceSeconds: number; quoteMaxAgeSeconds: number } = {
-      enabled: false, lastTick: null, lastError: null, targetLeadMinutes: 15, toleranceSeconds: 60, quoteMaxAgeSeconds: 300,
-    };
-
   constructor(private readonly db: RuntimeDb, options: { clock?: () => Date; odds?: OddsFeed;
-    coordinator?: ResearchWorkerCoordinator; ownerId?: string; onTick?: (summary: T15TickSummary) => void;
     nightly?: { quoteMaxAgeMs: number; minEv: number; minPrudentialEv: number }; candidateVersionC?: string;
     deploymentC?: ChallengerExecutionDeployment; allowChampionRollback?: boolean; collectChallengerForecasts?: boolean; paperMode?: boolean } = {}) {
     this.clock = options.clock ?? (() => new Date());
-    this.coordinator = options.coordinator;
-    this.ownerId = options.ownerId ?? randomUUID();
-    this.onTick = options.onTick;
     this.nightly = options.nightly;
     this.paperMode = options.paperMode === true;
     this.allowChampionRollback = options.allowChampionRollback !== false;
@@ -298,43 +274,7 @@ export class ResearchRuntime {
       store: this.db.oddsRequests, operation: options.nightly ? 'nightly' : 't15', priority: 'essential',
       cacheMaxAgeMs: options.nightly?.quoteMaxAgeMs ?? 300_000,
     });
-    this.scheduler = new T15Scheduler({ clock: this.clock,
-      synchronize: (now) => this.synchronize(now),
-      claimDueJobs: async (now) => {
-        await this.assertWorkerLease();
-        this.claimedJobs = await this.db.research.claimDueJobs(now);
-        return this.claimedJobs;
-      },
-      prepare: (job, now) => this.prepare(job, now),
-      commitBatch: async (jobs, now, order) => { await this.assertWorkerLease(); return this.db.research.commitBatch(jobs.map((prepared) => ({ jobId: prepared.job.id,
-        leaseToken: prepared.job.leaseToken, inputSnapshot: prepared.inputSnapshot as Record<string, any>,
-        decisions: prepared.decisions.map((decision) => ({ ...decision, market: String(decision.market ?? '') })) })), now, order); },
-      finishJob: async (job, outcome) => {
-        try { await this.db.research.finishJob(job.id, job.leaseToken, outcome); }
-        catch (error) {
-          // Persisting an official kickoff change deliberately revokes the old
-          // lease. Verify that exact transition rather than reporting a spurious
-          // failure or changing the newly scheduled job with the old token.
-          if (outcome.reason !== 'kickoff_changed' || !/Research job lease lost/.test(String((error as Error)?.message ?? error))) throw error;
-          const current = (await this.db.research.listJobs()).find((entry) => entry.id === job.id);
-          const changed = current && Date.parse(current.kickoffAt) !== Date.parse(job.kickoffAt);
-          const replacedClaim = current?.status === 'CLAIMED' && current.leaseToken !== job.leaseToken;
-          if (!changed || (!['PENDING', 'MISSED', 'CANCELLED'].includes(current.status) && !replacedClaim)) throw error;
-        }
-      },
-      recordError: async ({ operation, at }) => {
-        // Provider exceptions may contain authenticated request URLs; persist a safe error category.
-        this.state.lastError = `t15_${operation}_failed`;
-        const lastRecorded = this.errorRecordedAt.get(operation);
-        if (lastRecorded !== undefined && Date.parse(at) - lastRecorded < 10 * 60_000) return;
-        this.errorRecordedAt.set(operation, Date.parse(at));
-        await this.db.saveSchedulerRun({ schedulerName: 'research_t15', trigger: 'remote', startedAt: at,
-          endedAt: at, success: false, error: this.state.lastError });
-      },
-    });
   }
-
-  status() { return { ...this.state }; }
 
   /** One approved C tuple is held for the entire batch; A's input and engine are untouched. */
   pinChallengerDeployment(deployment: ChallengerExecutionDeployment): void {
@@ -344,101 +284,6 @@ export class ResearchRuntime {
         .some((hash) => hash !== null && !/^[a-f0-9]{64}$/i.test(hash))) throw new Error('Invalid pinned C deployment');
     this.deploymentC = Object.freeze({ ...deployment });
     this.nightlyModelContext = undefined;
-  }
-
-  private async assertWorkerLease(): Promise<void> {
-    if (!this.coordinator) return;
-    if (!this.lease) throw new Error('Research worker lease lost');
-    await this.coordinator.assertOwned(this.lease);
-  }
-
-  async tick(): Promise<T15TickSummary> {
-    if (this.tickRunning) return { at: this.clock().toISOString(), busy: true, claimed: 0, completed: 0,
-      missed: 0, skipped: 0, retried: 0, errors: 0, allocationOrder: [] };
-    this.tickRunning = true;
-    let renewal: ReturnType<typeof setInterval> | undefined;
-    let renewing = false;
-    try {
-      if (this.coordinator) {
-        this.lease = await this.coordinator.acquire(this.ownerId, this.lease);
-        if (!this.lease) return { at: this.clock().toISOString(), busy: true, claimed: 0, completed: 0,
-          missed: 0, skipped: 0, retried: 0, errors: 0, allocationOrder: [] };
-        const lease = this.lease;
-        renewal = setInterval(() => {
-          if (renewing) return;
-          renewing = true;
-          void this.coordinator!.renew(lease).then(async (owned) => {
-            if (!owned && this.lease?.token === lease.token) this.lease = null;
-            if (owned) await this.db.research.renewJobLeases(this.claimedJobs);
-          }).catch(() => { if (this.lease?.token === lease.token) this.lease = null; }).finally(() => { renewing = false; });
-        }, WORKER_RENEWAL_MS);
-        renewal.unref?.();
-      }
-      const summary = await this.scheduler.tick();
-      this.state.lastTick = summary;
-      if (!summary.errors) this.state.lastError = null;
-      const now = this.clock().getTime();
-      if (now - this.heartbeatAt >= 60_000 || summary.claimed || summary.errors) {
-        this.heartbeatAt = now;
-        await this.db.saveSchedulerRun({ schedulerName: 'research_t15', trigger: 'remote', startedAt: summary.at,
-          endedAt: this.clock().toISOString(), success: summary.errors === 0, summary });
-      }
-      if (now - this.lastSettlement >= 60_000) {
-        this.lastSettlement = now;
-        const startedAt = this.clock().toISOString();
-        try {
-          const settlement = await settleResearchBets(this.db);
-          await this.db.saveSchedulerRun({ schedulerName: 'research_settlement', trigger: 'remote', startedAt,
-            endedAt: this.clock().toISOString(), success: true, summary: settlement });
-        } catch {
-          await this.db.saveSchedulerRun({ schedulerName: 'research_settlement', trigger: 'remote', startedAt,
-            endedAt: this.clock().toISOString(), success: false, error: 'research_settlement_failed' });
-          this.state.lastError = 'research_settlement_failed';
-        }
-        if (this.db.researchMonitoring && this.db.listRecentSchedulerRuns) {
-          await reconcileResearchMonitoring({ research: this.db.research, researchMonitoring: this.db.researchMonitoring,
-            listRecentSchedulerRuns: this.db.listRecentSchedulerRuns.bind(this.db),
-            listRecentSchedulerRunsByName: this.db.listRecentSchedulerRunsByName?.bind(this.db) }, this.clock(), { schedulerEnabled: true });
-        }
-      }
-      if (this.coordinator && this.lease) await this.coordinator.complete(this.lease, summary, this.state.lastError);
-      this.onTick?.(summary);
-      return summary;
-    } catch (error) {
-      this.state.lastError = 'research_runtime_failed';
-      if (this.coordinator && this.lease) await this.coordinator.complete(this.lease, this.state.lastTick, this.state.lastError).catch(() => undefined);
-      throw error;
-    } finally { if (renewal) clearInterval(renewal); this.claimedJobs = []; this.tickRunning = false; }
-  }
-
-  async start(): Promise<void> {
-    if (this.timer) return;
-    await this.db.research.initializePortfolios();
-    const baseline = baselineManifest();
-    await this.db.research.saveModel({ family: 'A', version: baseline.version, artifact: baseline });
-    this.state.enabled = true;
-    const run = () => { void this.tick().catch(() => { this.state.lastError = 'research_runtime_failed'; }); };
-    this.timer = setInterval(run, 15_000); this.timer.unref?.(); run();
-  }
-
-  stop(): void { if (this.timer) clearInterval(this.timer); this.timer = undefined; this.state.enabled = false; }
-
-  /** Drain an in-flight transaction before releasing ownership and closing libSQL. */
-  async shutdown(): Promise<void> {
-    this.stop();
-    while (this.tickRunning) await new Promise((resolve) => setTimeout(resolve, 25));
-    if (this.coordinator && this.lease) await this.coordinator.release(this.lease);
-    this.lease = null;
-  }
-
-  private async synchronize(nowIso: string): Promise<void> {
-    const now = Date.parse(nowIso);
-    if (now - this.lastFixtureSync < 60_000) return;
-    const fixtures = await this.db.getUpcomingMatches({ nowIso, untilIso: new Date(now + 48 * 3600_000).toISOString(), limit: 1000 });
-    await this.db.research.syncJobs(fixtures.filter((row) => TOP5_COMPETITIONS.includes(row.competition)).map((row) => ({
-      matchId: row.match_id, kickoffAt: row.date,
-    })));
-    this.lastFixtureSync = now;
   }
 
   private sharedOdds(competition: string, inferenceOnlyC = false): Promise<{ events: OddsMatch[]; capturedAt: string }> {
@@ -856,7 +701,6 @@ export class ResearchRuntime {
       }
     } catch { failures.push({ reason: 'collecting_challengers_unavailable' }); }
     if (failures.length) {
-      this.state.lastError = 'challenger_collection_failed';
       try {
         await this.db.saveSchedulerRun({ schedulerName: 'research_challenger_collection', trigger: 'remote',
           startedAt: input.forecastAt, endedAt: this.clock().toISOString(), success: false,

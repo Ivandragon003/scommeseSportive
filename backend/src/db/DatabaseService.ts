@@ -11,7 +11,6 @@ import { isPlayerDataEnabled } from '../services/PlayerDataConfig';
 import { ResearchStore } from '../research/ResearchStore';
 import { ResearchRecommendationStore } from '../research/ResearchRecommendationStore';
 import { ResearchMonitoringStore } from '../research/ResearchMonitoring';
-import { ResearchWorkerCoordinator } from '../research/ResearchWorkerCoordinator';
 import { ResearchExperimentStore } from '../research/ResearchExperimentStore';
 import { ChallengerAdoptionStore } from '../research/ChallengerAdoption';
 import { SmartOddsRequestStore } from '../services/odds-provider/SmartOddsRequestStore';
@@ -177,7 +176,6 @@ export class DatabaseService {
   public readonly research: ResearchStore;
   public readonly recommendations: ResearchRecommendationStore;
   public readonly researchMonitoring: ResearchMonitoringStore;
-  public readonly researchWorker: ResearchWorkerCoordinator;
   public readonly researchExperiments: ResearchExperimentStore;
   public readonly challengerAdoption: ChallengerAdoptionStore;
   public readonly oddsRequests: SmartOddsRequestStore;
@@ -210,7 +208,6 @@ export class DatabaseService {
     this.research = new ResearchStore(this.db, () => this.initPromise);
     this.recommendations = new ResearchRecommendationStore(this.db, () => this.initPromise, { research: this.research });
     this.researchMonitoring = new ResearchMonitoringStore(this.db, () => this.initPromise);
-    this.researchWorker = new ResearchWorkerCoordinator(this.db, () => this.initPromise);
     this.researchExperiments = new ResearchExperimentStore(this.db, () => this.initPromise);
     this.challengerAdoption = new ChallengerAdoptionStore(this.db, () => this.initPromise);
     this.oddsRequests = new SmartOddsRequestStore(this.db, () => this.initPromise);

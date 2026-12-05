@@ -324,10 +324,11 @@ prima diagnosi e piano, poi il percorso autorizzato con guard, kickoff
 futuro e idempotenza. Non riattivare fonti ritirate, non abbassare i gate
 per produrre una giocata e non rigiocare movimenti già presenti.
 
-Il processo CLI `backend/scripts/research-worker.js` è ritirato: emette
-`worker_retired` e termina con uscita 0. Non è un worker persistente da
-configurare su Hostless. La Nightly è un job finito GitHub; il suo watchdog
-controlla job e DB, senza richiedere heartbeat T−15.
+Il worker standalone T−15, il relativo comando npm e il loop autonomo
+di polling nel runtime sono rimossi.
+La Nightly è un job finito GitHub; il suo watchdog controlla job e DB,
+senza richiedere heartbeat T−15. Restano lo storico, la liquidazione
+e i componenti condivisi di preparazione delle previsioni Nightly.
 
 Prima di interventi su DB verificare identità del canonico condiviso e
 [backup ripristinabile](turso-backup.md). Migrazioni, restore remoti,

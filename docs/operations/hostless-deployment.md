@@ -15,7 +15,7 @@ non una certificazione dello stato attuale dell'account o dei servizi.
 | API | Porta `PORT` oppure 3001; healthcheck `/api/health` |
 | Persistenza | `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN` server-side; filesystem container effimero |
 | Nightly | `NIGHTLY_ORCHESTRATOR=github_actions`; niente scheduler interno duplicato |
-| Worker T−15 | Ritirato; non configurare `research-worker.js` come processo persistente |
+| Worker T−15 | Rimosso; nessun processo standalone da configurare |
 
 Il Dockerfile usa Node 20, utente non root e healthcheck interno ogni
 15 secondi. L'inferenza C legge gli alberi JSON in Node: Python/CatBoost
@@ -412,9 +412,10 @@ vedere [procedura Android](../android-private-apk.md).
 
 ## Worker legacy, CPU e rollback
 
-La CLI [research-worker.js](../../backend/scripts/research-worker.js) stampa
-`worker_retired` e termina normalmente. Un worker incorporato rimasto con
-quel comando può fallire il proprio ciclo di vita mentre il web è LIVE.
+La CLI del worker T−15, il relativo watchdog e il vecchio harness Hostless
+sono stati rimossi, insieme al polling autonomo e alle lease del worker.
+Un servizio remoto rimasto con il vecchio comando
+non può avviarsi, anche se il backend web è LIVE.
 Verificare separatamente deployment web e inventario worker; non riattivare
 T−15 e non sostituire il comando con la Nightly finita per simulare un demone.
 La rimozione di configurazioni cloud obsolete richiede verifica dell'esatto

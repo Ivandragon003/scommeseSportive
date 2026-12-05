@@ -1,6 +1,6 @@
+const { FiniteResearchRuntime } = require('./helpers/finite-research-runtime');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { ResearchRuntime } = require('../dist/research/ResearchRuntime');
 const { FEATURE_NAMES, FEATURE_SCHEMA_VERSION, baselineManifest } = require('../dist/research/ForecastCore');
 const { coherentProbabilityPipelineHash, COHERENT_PROBABILITY_PROTOCOL } = require('../dist/research/CoherentProbabilityPipeline');
 
@@ -69,7 +69,7 @@ function harness(options = {}) {
     awayTeam: row.away_team_name, commenceTime: row.date, capturedAt: AT, bookmakers: [{ bookmakerKey: 'fixture', bookmakerName: 'Fixture Book',
       updatedAt: AT, markets: [{ marketKey: 'h2h', outcomes: [{ name: row.home_team_name, price: 10 }, { name: 'Draw', price: 10 },
         { name: row.away_team_name, price: 10 }] }] }] })) };
-  const runtime = new ResearchRuntime(db, { clock: () => new Date(AT), odds, candidateVersionC: options.candidateVersionC,
+  const runtime = new FiniteResearchRuntime(db, { clock: () => new Date(AT), odds, candidateVersionC: options.candidateVersionC,
     ...(options.legacy ? {} : { nightly: policy }), allowChampionRollback: options.allowChampionRollback,
     collectChallengerForecasts: options.collectChallengerForecasts });
   return { runtime, state, counts, job, commits, exactReads, audit, mutations, collection };
@@ -163,7 +163,7 @@ test('a suspended market remains a live admission check despite the nightly cont
   assert.equal(h.counts.models, 1); assert.equal(h.counts.reports.C, 1); assert.equal(h.counts.markets, 4);
 });
 
-test('legacy T15 retains a model/report lookup per fixture and cannot enter a nightly cohort', async () => {
+test('finite legacy fixtures retain per-match model lookups and cannot enter a nightly cohort', async () => {
   const h = harness({ legacy: true });
   assert.equal((await h.runtime.tick()).completed, 2);
   assert.equal(h.counts.models, 2); assert.deepEqual(h.counts.reports, { A: 2, C: 2 });

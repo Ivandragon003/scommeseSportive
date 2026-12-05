@@ -1,6 +1,7 @@
+const { FiniteResearchRuntime } = require('./helpers/finite-research-runtime');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { ResearchRuntime, researchQuotesFromEvent, settleResearchBets } = require('../dist/research/ResearchRuntime');
+const { researchQuotesFromEvent, settleResearchBets } = require('../dist/research/ResearchRuntime');
 const { OddsApiService } = require('../dist/services/OddsApiService');
 const { quoteFreshnessReason } = require('../dist/research/T15Scheduler');
 const { FEATURE_NAMES, FEATURE_SCHEMA_VERSION, baselineManifest } = require('../dist/research/ForecastCore');
@@ -68,7 +69,7 @@ function runtimeHarness(providerEvent = event(), options = {}) {
     commitBatch: async (...args) => commits.push(args), listBets: async () => [] };
   const db = { research, getUpcomingMatches: async () => [fixture], getMatchById: async () => fixture,
     getMatches: async () => history, updateMatchKickoff: async () => {}, saveSchedulerRun: async (run) => runs.push(run) };
-  const runtime = new ResearchRuntime(db, { clock: options.clock ?? (() => new Date(TARGET)),
+  const runtime = new FiniteResearchRuntime(db, { clock: options.clock ?? (() => new Date(TARGET)),
     odds: { getOdds: async () => { fetches++; return options.getOdds ? options.getOdds() : [providerEvent]; } } });
   return { runtime, commits, finishes, runs, fetches: () => fetches, db, fixture, history };
 }
@@ -111,7 +112,7 @@ test('only quality-tagged C rebuilds its baseline from quarantined history while
   assert.equal(quarantined.batch.decisions.find((row) => row.family === 'C').reason, 'challenger_target_data_quality_quarantined');
 });
 
-test('the production T-15 feed uses the shared persistent manager and preserves cached transport timestamps', async (t) => {
+test('finite legacy preparation uses the shared persistent quote manager and preserves cached timestamps', async (t) => {
   const previousKey = process.env.ODDS_API_T15_KEY;
   process.env.ODDS_API_T15_KEY = 'unit-test-only';
   t.after(() => { if (previousKey === undefined) delete process.env.ODDS_API_T15_KEY; else process.env.ODDS_API_T15_KEY = previousKey; });
@@ -124,7 +125,7 @@ test('the production T-15 feed uses the shared persistent manager and preserves 
       bookmakers: [{ key: 'fixture', title: 'Fixture Book', last_update: originalCapturedAt,
         markets: [{ key: 'h2h', outcomes: [{ name: 'Home', price: 1.9 }, { name: 'Draw', price: 3.5 }, { name: 'Away', price: 4 }] }] }] }] };
   } };
-  const runtime = new ResearchRuntime(h.db, { clock: () => new Date(TARGET) });
+  const runtime = new FiniteResearchRuntime(h.db, { clock: () => new Date(TARGET) });
   assert.equal((await runtime.tick()).completed, 1);
   assert.equal(requests.length, 1);
   assert.equal(requests[0].operation, 't15');
@@ -173,7 +174,7 @@ test('actual runtime feeds A and C one immutable snapshot and safely abstains wi
   assert.equal((await h.runtime.tick()).claimed, 0);
 });
 
-test('a transient provider failure is not cached across the next T-15 retry and is recorded without secrets', async () => {
+test('a transient provider failure is not cached across the next explicit preparation retry and is recorded without secrets', async () => {
   let now = Date.parse(TARGET), requests = 0;
   const h = runtimeHarness(event(), { clock: () => new Date(now), getOdds: async () => {
     if (++requests === 1) throw new Error('https://provider.example?apiKey=do-not-persist-this-value');
@@ -225,7 +226,7 @@ test('a real persistent reschedule revokes its old lease without an error and an
     const fixture = { match_id: id, home_team_id: 'h', away_team_id: 'a', home_team_name: 'Home', away_team_name: 'Away',
       date: KICKOFF, competition: 'Serie A', home_goals: null, away_goals: null };
     const runs = [];
-    const runtime = new ResearchRuntime({ research: store, getUpcomingMatches: async () => [fixture],
+    const runtime = new FiniteResearchRuntime({ research: store, getUpcomingMatches: async () => [fixture],
       getMatchById: async () => fixture, getMatches: async () => [],
       updateMatchKickoff: async (_matchId, date) => { fixture.date = date; }, saveSchedulerRun: async (run) => runs.push(run) },
     { clock: () => new Date(TARGET), odds: { getOdds: async () => [event({ commenceTime: kickoffAt })] } });
@@ -367,4 +368,17 @@ test('settlement bridge uses saved market/line and source evidence and never cre
   assert.deepEqual(await settleResearchBets(db), { checked: 1, settled: 1, unresolved: 0 });
   assert.equal(settlements[0][1], 1.9);
   assert.equal(settlements[0][2].source, 'understat');
+});
+
+
+test('production preparation runtime has no autonomous worker or lease lifecycle', () => {
+  const { ResearchRuntime } = require('../dist/research/ResearchRuntime');
+  const runtime = new ResearchRuntime({}, { odds: {} });
+  for (const method of ['start', 'stop', 'shutdown', 'tick', 'status']) assert.equal(runtime[method], undefined);
+  assert.equal(runtime.scheduler, undefined);
+  const { T15Scheduler } = require('../dist/research/T15Scheduler');
+  assert.equal(T15Scheduler.prototype.start, undefined);
+  assert.equal(T15Scheduler.prototype.stop, undefined);
+  assert.equal(typeof runtime.prepareNightly, 'function');
+  assert.equal(typeof runtime.preparePreviewC, 'function');
 });

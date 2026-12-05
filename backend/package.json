@@ -22,12 +22,10 @@
     "research": "node scripts/research.js",
     "research:lifecycle": "node scripts/research-lifecycle.js",
     "research:experiments": "node scripts/research-experiments.js",
-    "research:worker": "node scripts/research-worker.js",
     "research:nightly": "node scripts/research-nightly.js",
     "research:watchdog": "node scripts/check-research-nightly.js",
     "data:collect": "node scripts/collect-source-feeds.js",
-    "data:stage": "node scripts/stage-alternative-sources.js",
-    "hostless:integration": "node scripts/hostless-integration.js"
+    "data:stage": "node scripts/stage-alternative-sources.js"
   },
   "dependencies": {
     "@libsql/client": "^0.14.0",

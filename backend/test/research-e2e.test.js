@@ -1,3 +1,4 @@
+const { FiniteResearchRuntime } = require('./helpers/finite-research-runtime');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
@@ -9,7 +10,6 @@ const { rmSync } = require('node:fs');
 const { once } = require('node:events');
 const { DatabaseService } = require('../dist/db/DatabaseService');
 const { ResearchStore } = require('../dist/research/ResearchStore');
-const { ResearchRuntime } = require('../dist/research/ResearchRuntime');
 const { SmartOddsRequestStore } = require('../dist/services/odds-provider/SmartOddsRequestStore');
 const { baselineManifest, FEATURE_NAMES, FEATURE_SCHEMA_VERSION } = require('../dist/research/ForecastCore');
 const { fitCoherentCalibration, COHERENT_PROBABILITY_PROTOCOL, coherentProbabilityPipelineHash } = require('../dist/research/CoherentProbabilityPipeline');
@@ -50,7 +50,7 @@ function syntheticEvidence(family, modelVersion) {
     calibrationProfilesV2: profiles, calibrationSamples: { A: samples, C: samples } };
 }
 
-test('synthetic end-to-end: nightly abstains, T-15 freezes A/C, atomic bets settle and API agrees with ledger', async () => {
+test('synthetic finite preparation: legacy atomic A/C bets settle and API agrees with ledger', async () => {
   const path = join(tmpdir(), `research-e2e-${process.pid}-${randomUUID()}.db`);
   const keys = ['TURSO_DATABASE_URL', 'TURSO_AUTH_TOKEN', 'AUTO_BET_ENABLED', 'AUTO_BET_DRY_RUN', 'ODDS_API_KEY'];
   keys.push('ODDS_API_T15_KEY');
@@ -108,7 +108,7 @@ test('synthetic end-to-end: nightly abstains, T-15 freezes A/C, atomic bets sett
               outcomes: [{ name: fixture.homeTeamName, price: 1.9 }, { name: 'Draw', price: 10 }, { name: fixture.awayTeamName, price: 10 }] }] }] },
       ] };
     };
-    const runtime = new ResearchRuntime(db, { clock: () => new Date(now) });
+    const runtime = new FiniteResearchRuntime(db, { clock: () => new Date(now) });
     const nightly = await runtime.tick();
     assert.equal(nightly.claimed, 0);
     assert.equal(oddsRequests, 0);
