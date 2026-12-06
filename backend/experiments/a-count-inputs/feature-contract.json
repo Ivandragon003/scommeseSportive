@@ -1,0 +1,49 @@
+{
+  "configuration": {
+    "schema": "a1-count-mean-feature-configuration-v1",
+    "estimator": "A1_aggregate_weighted_team_totals_allocated_by_league_venue_share",
+    "window": "all",
+    "fitCadence": "first_UTC_day_of_target_kickoff_month",
+    "trainingRule": "resultAvailableAt < fitCutoff <= source forecastAt < kickoffAt",
+    "minimumCompleteLeagueMatches": 300,
+    "minimumPriorTeamMatches": 3,
+    "meanConfigurations": {
+      "shots": [
+        180,
+        5
+      ],
+      "shots_on_target": [
+        180,
+        5
+      ]
+    },
+    "implementationSha256": "86853f1f844b23899ce14d51d9ad0915bd0a158132eacbb10012ba4d05b3a13e",
+    "meanSemantics": "home+away=total; means are true fitted state, never inferred from native probability outputs"
+  },
+  "featureConfigurationHash": "7a82b1955829ced4aa8c25a7157113b8186c9696a237c6facca8e0d8c9f61765",
+  "contract": {
+    "schema": "a-prospective-a1-means-v1",
+    "linkedKeys": [
+      "matchId",
+      "inputId",
+      "inputHash",
+      "kickoffAt",
+      "forecastAt",
+      "competition",
+      "sourceStageInputContentSha256"
+    ],
+    "familyFields": [
+      "home",
+      "away",
+      "total",
+      "fitHash",
+      "configurationHash",
+      "inputHash",
+      "trainingAvailableThrough"
+    ],
+    "configurationHashMeaning": "global featureConfigurationHash identical for each family receipt; per-family meanConfigurations are within this pin",
+    "cutoffField": "actual fitCutoff is the first UTC day of target month; input receipts must attest this prefix independently",
+    "missingFeatures": "insufficient_features",
+    "eligibility": "technical_only; no independent first-publication availability attestation"
+  }
+}

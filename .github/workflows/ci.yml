@@ -71,6 +71,27 @@ jobs:
           set -eo pipefail
           npm run test:ci 2>&1 | tee ../ci-logs/backend/test.log
 
+      - name: Setup Python for offline Model A tests
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install Model A test dependencies
+        working-directory: backend
+        run: >-
+          python -m pip install --only-binary=:all: -r experiments/a-count-inputs/requirements.txt scipy==1.17.0
+
+      # The private development replay, its fit-parity cases and power
+      # reconstruction use local archives. CI exercises the public checkpoint,
+      # frozen candidate application and prospective gates with synthetic data.
+      - name: Test offline Model A experiments
+        working-directory: backend
+        shell: bash
+        run: |
+          set -eo pipefail
+          node --test experiments/a-count-inputs/producer.test.cjs experiments/a-prospective-variants/compare.test.cjs experiments/a-prospective-protocol/blend-integration.test.cjs 2>&1 | tee ../ci-logs/backend/shadow-node.log
+          python -B -m unittest discover -v -s experiments/a-prospective-protocol -p 'test_*.py' 2>&1 | tee ../ci-logs/backend/shadow-protocol.log
+
       - name: Upload backend CI logs
         if: always()
         uses: actions/upload-artifact@v7

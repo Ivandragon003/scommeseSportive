@@ -1,0 +1,112 @@
+{
+  "schema": "model-a-prospective-power-v1",
+  "protocolSha256": "b36c6c9f14ad5598c857bc4b406ed0fe78c53c207135c6545f6d9eaae2a0e27a",
+  "status": "development_variance_only_no_future_outcomes",
+  "fullSeasonFiveLeagueFixtures": 1752,
+  "expectedPairsPerFullFiveLeagueSeason": 280.32000000000005,
+  "studies": {
+    "goals": {
+      "materialLogLossReduction": 0.003,
+      "development": {
+        "exactPair": {
+          "matches": 2535,
+          "blocks": 39,
+          "matchSd": 0.04779750869071105,
+          "blockAdjustedSd": 0.05739599950696518,
+          "planningSd": 0.05739599950696518
+        },
+        "sensitivityRaw": {
+          "matches": 2535,
+          "blocks": 39,
+          "matchSd": 0.05139138487908063,
+          "blockAdjustedSd": 0.05872926136465375,
+          "planningSd": 0.05872926136465375
+        }
+      },
+      "scenarios": [
+        {
+          "trueImprovement": 0.003,
+          "gapToMargin": 0.0,
+          "matchesForDetectingNonzeroBenefit": 5692,
+          "matchesForDemonstratingMaterialBenefit": null
+        },
+        {
+          "trueImprovement": 0.0045000000000000005,
+          "gapToMargin": 0.0015,
+          "matchesForDetectingNonzeroBenefit": 2530,
+          "matchesForDemonstratingMaterialBenefit": 22767
+        },
+        {
+          "trueImprovement": 0.006,
+          "gapToMargin": 0.003,
+          "matchesForDetectingNonzeroBenefit": 1423,
+          "matchesForDemonstratingMaterialBenefit": 5692
+        },
+        {
+          "trueImprovement": 0.0075,
+          "gapToMargin": 0.0045000000000000005,
+          "matchesForDetectingNonzeroBenefit": 911,
+          "matchesForDemonstratingMaterialBenefit": 2530
+        },
+        {
+          "trueImprovement": 0.009000000000000001,
+          "gapToMargin": 0.006,
+          "matchesForDetectingNonzeroBenefit": 633,
+          "matchesForDemonstratingMaterialBenefit": 1423
+        }
+      ],
+      "minimumPairs": 1500,
+      "fullLeagueSeasonsAtExpectedPairRate": 6,
+      "pairsFor80PercentPowerBeyondMarginAtDoubleMargin": 5700,
+      "fullLeagueSeasonsFor80PercentPowerBeyondMargin": 21
+    },
+    "shots": {
+      "materialLogLossReduction": 0.006,
+      "development": {
+        "exactPair": {
+          "matches": 2379,
+          "blocks": 39,
+          "matchSd": 0.12008008845424151,
+          "blockAdjustedSd": 0.1406708912059305,
+          "planningSd": 0.1406708912059305
+        }
+      },
+      "scenarios": [
+        {
+          "trueImprovement": 0.006,
+          "gapToMargin": 0.0,
+          "matchesForDetectingNonzeroBenefit": 8164,
+          "matchesForDemonstratingMaterialBenefit": null
+        },
+        {
+          "trueImprovement": 0.009000000000000001,
+          "gapToMargin": 0.003,
+          "matchesForDetectingNonzeroBenefit": 3629,
+          "matchesForDemonstratingMaterialBenefit": 32655
+        },
+        {
+          "trueImprovement": 0.012,
+          "gapToMargin": 0.006,
+          "matchesForDetectingNonzeroBenefit": 2041,
+          "matchesForDemonstratingMaterialBenefit": 8164
+        },
+        {
+          "trueImprovement": 0.015,
+          "gapToMargin": 0.009000000000000001,
+          "matchesForDetectingNonzeroBenefit": 1307,
+          "matchesForDemonstratingMaterialBenefit": 3629
+        },
+        {
+          "trueImprovement": 0.018000000000000002,
+          "gapToMargin": 0.012,
+          "matchesForDetectingNonzeroBenefit": 908,
+          "matchesForDemonstratingMaterialBenefit": 2041
+        }
+      ],
+      "minimumPairs": 2100,
+      "fullLeagueSeasonsAtExpectedPairRate": 8,
+      "pairsFor80PercentPowerBeyondMarginAtDoubleMargin": 8200,
+      "fullLeagueSeasonsFor80PercentPowerBeyondMargin": 30
+    }
+  }
+}

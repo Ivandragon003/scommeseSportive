@@ -1,0 +1,22 @@
+{
+  "schema": "a-corrected-calibration-comparison-protocol-v1",
+  "scope": "Corrected Model A sporting forecast, before calibration, bookmaker prices and blending. Fixed chronological comparison; local research only.",
+  "inputSha256": "c7bd2af60b9dfeafce662117ba01fe36023df6b2ae6573eac846de4753cf2a78",
+  "inputStage": "native_sporting_precalibration_single_scale_corrected",
+  "calibrationFrom": "2023-07-01T00:00:00.000Z",
+  "testFrom": "2024-07-01T00:00:00.000Z",
+  "testBefore": "2026-04-04T18:45:00.000Z",
+  "maxCalibrationMatchesPerLeague": 450,
+  "resultTiming": "Frozen archive result-availability field required before end of its partition; the archive uses a historical proxy or later declaration. Strict exact replay kickoff and pre-kickoff issuance, no target match in model fit, admitted ID allowlist and unchanged protected exclusions.",
+  "coreFitKeys": ["homeWin", "draw", "awayWin", "over15", "under15", "over25", "under25", "over35", "under35", "btts", "bttsNo", "double_chance_1x", "double_chance_x2", "double_chance_12", "dnb_home", "dnb_away"],
+  "scoreKeys": ["homeWin", "draw", "awayWin", "over05", "under05", "over15", "under15", "over25", "under25", "over35", "under35", "over45", "under45", "btts", "bttsNo"],
+  "methods": {
+    "raw": "Frozen native sporting vector.",
+    "native_isotonic": "Actual calibrator fitter and application helpers. Operational core plus labelled total stat heads, per league, family minimum and valid-curve guard from source; global within-league fallback.",
+    "platt_same_family": "Monotone affine logit with identity ridge 0.001. Identical match-selection inputs, families, fallback routes and fixed training cutoff as native_isotonic.",
+    "platt_pooled_selection": "Prespecified sensitivity and separate shadow candidate. Same admitted calibration fixtures, per head pooled across leagues, including both sides and adjacent goal thresholds. Changes both transform and pooling, so does not isolate the effect of replacing isotonic."
+  },
+  "projection": "Normalize 1X2 to sum one; each complementary pair takes mean of p(over/yes) and 1-p(under/no), PAVA all five adjacent match total thresholds to monotone decreasing, then complements assigned exactly. No projection to cross-market score distribution or team total coherence.",
+  "scoring": "Scalar binary LL/Brier per head; equal group macro weights 1X2, O0.5-O4.5, BTTS (1X2 three equally weighted one-v-rest terms), plus vector proper categorical LL/Brier on 1X2 when coherent. Primary paired ranking is projected 1X2 categorical LL + binary totals at 1.5, 2.5, 3.5, 4.5 and BTTS equally weighted. O0.5 scored separately. Match-week bootstrap groups whole matches across all leagues; 2000 repetitions; 95% percentile intervals, fixed seed 20261206. Report both seasons and all leagues, single-market and relevant interactions, counts, reliability and raw coherence violations at 1e-10. No multiplicity-adjusted inference on slices.",
+  "shadowGate": "Evaluate both prespecified Platt candidates independently against coherent raw and projected isotonic on primary paired LL. An offline-only frozen artifact may be emitted for a candidate with both upper 95% bounds below zero, the point estimate improving on raw in both seasons and at least four of five leagues, and completed invariants; fixed preference same-family if both pass. No operational or blending promotion."
+}

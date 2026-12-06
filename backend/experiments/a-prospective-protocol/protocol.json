@@ -1,0 +1,76 @@
+{
+  "schema": "model-a-prospective-protocol-v1",
+  "status": "design_frozen_unopened",
+  "earliestPossibleWindowStart": "2026-12-07T00:00:00Z",
+  "leagues": ["Bundesliga", "La Liga", "Ligue 1", "Premier League", "Serie A"],
+  "minimumInputEvidence": {
+    "goals": ["fixture_kickoff", "native_forecast_inputs", "forecast_parameter_state"],
+    "shots": ["fixture_kickoff", "native_forecast_inputs", "forecast_parameter_state", "a1_monthly_fit_history"]
+  },
+  "statistics": {
+    "familywiseAlpha": 0.05,
+    "primaryTests": 2,
+    "targetPower": 0.8,
+    "planningSdMultiplier": 1.25,
+    "bootstrapReplicates": 19999,
+    "seed": 20261206,
+    "minimumBlocksForInterval": 12
+  },
+  "minimumCoverage": {
+    "pairedFraction": 0.8,
+    "pairedFractionPerLeagueSeason": 0.65,
+    "seasons": 2,
+    "matchPairsPerLeagueSeason": 35,
+    "matchPairsPerLeague": 100,
+    "eventAndNonEventPerHead": 30,
+    "eventAndNonEventPerLeaguePerHead": 5,
+    "eventAndNonEventPerSeasonPerHead": 8,
+    "utcFortnightBlocks": 45,
+    "largestBlockFraction": 0.08,
+    "minimumWindowDays": 365,
+    "settlementLagDays": 14,
+    "maximumHoursBeforeKickoff": 24
+  },
+  "stability": {
+    "minimumFavorableLeagues": 4,
+    "worstAllowedLeagueLogLossDelta": 0.01,
+    "worstAllowedHeadLogLossDelta": 0.015,
+    "worstAllowedMacroBrierDelta": 0.001,
+    "maximumAbsoluteBias": 0.04,
+    "maximumAbsoluteBiasDeterioration": 0.015
+  },
+  "studies": {
+    "goals": {
+      "candidate": "platt",
+      "reference": "isotonic",
+      "diagnostic": "raw",
+      "materialLogLossReduction": 0.003,
+      "developmentProbabilities": "artifacts/a-followup/calibration/test-predictions.jsonl",
+      "developmentLabels": "artifacts/a-followup/calibration/native-samples.json",
+      "candidateRecipeSha256": "962f7367ed6b0daaab82797f34bf7d6a217d61dca0a06121d1b4599233b94fc2"
+    },
+    "shots": {
+      "candidate": "nb",
+      "reference": "platt",
+      "diagnostic": "raw",
+      "materialLogLossReduction": 0.006,
+      "developmentProbabilities": "artifacts/a-followup/shots/selected-predictions.jsonl",
+      "developmentLabels": "artifacts/a-scientific-review/data/admitted-matches.json",
+      "candidateRecipeSha256": "2da080f00ac85a1e06b8b29b9bfdd4865ca8a9b825f6ed724768c50e201ba67c",
+      "retrospectiveStatus": "exploratory_selected_after_development_test"
+    }
+  },
+  "sourcePins": {
+    "artifacts/a-followup/calibration/test-predictions.jsonl": "3a849134836b75d96a840d614da20a5a35ca39dd829dbe318f859d650c08aeee",
+    "artifacts/a-followup/calibration/native-samples.json": "27d5e2580a43843a1f7fcffdfebbc304ea8bbe42657bd6cfe01b476f466a5f21",
+    "artifacts/a-followup/calibration/shadow-config.json": "67d5ae9293d725e7cd51b37f0bf8bc67f555c6c2d8239825b3171df2861fba9c",
+    "artifacts/a-followup/shots/selected-predictions.jsonl": "509e3ebf39ae9e106be51b7f6f90b7dbad375ac94004082e3ce0c9db549137bf",
+    "artifacts/a-followup/shots/exploratory-candidate.json": "7be68726adb61d71036971070839ac1e0e8f1aa3afdf482e2999065bc4e47e90",
+    "artifacts/a-followup/shots/frozen-a0-calibration.json": "245f4508d12775ddc2e87cf72dd56dd8c92198f77ce0eb7308f4afe68c6e7f2d",
+    "artifacts/a-scientific-review/data/admitted-matches.json": "c7bd2af60b9dfeafce662117ba01fe36023df6b2ae6573eac846de4753cf2a78",
+    "artifacts/a-scientific-review/data/admission-policy.json": "fb36f1534891a7e2052b604eaafb12c8239f80412f6ecfa4c11b02e7cb052b42",
+    "backend/src/research/original-holdout-policy.json": "ecff030c0713ffc8757da657c5523ff533904dda88f6f5e438c56813a4907d38",
+    "backend/src/research/challenger-data-quarantine.json": "0892fa067c7bf034270ba21702fd9c164f6354ce878ca974a8fa3c4d176868ce",
+    "backend/src/research/ResearchProspectiveEvidence.ts": "e805a759b1bd58666ddab017d30f498fd4c4acdc04164829c37f85ce7fbe9654"
+  }
+}

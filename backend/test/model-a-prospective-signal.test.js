@@ -12,9 +12,10 @@ const { collectionScopeManifest } = require('../dist/research/ModelAProspectiveC
 if (process.argv[2] === '--child') {
   const Module = require('node:module');
   const original = Module._load;
+  const incumbentPrediction = require.resolve('../dist/services/PredictionService');
   Module._load = function(request, _parent, _isMain) {
     if (request === '../dist/db/DatabaseService') return { DatabaseService: class { async close() {} } };
-    if (request === '../dist/services/PredictionService') return { PredictionService: class {
+    if (path.isAbsolute(request) && require.resolve(request) === incumbentPrediction) return { PredictionService: class {
       async predict(request) {
         if (process.send) process.send({ type: 'prediction_started', matchId: request.matchId });
         await new Promise(resolve => setTimeout(resolve, 500));

@@ -1,0 +1,103 @@
+name: Model A Nightly shadow
+
+on:
+  workflow_run:
+    workflows: ['Nightly Sync']
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: model-a-nightly-shadow-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: >-
+      vars.MODEL_A_NIGHTLY_SHADOW_ENABLED == 'true' &&
+      vars.MODEL_A_NIGHTLY_STAGE_CAPTURE_ENABLED == 'true' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout trusted workflow revision
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the originating Nightly and look for prior delivery
+        id: origin
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/model-a-shadow-origin.sh
+
+      - name: Checkout exactly the verified Nightly revision
+        if: steps.origin.outputs.collect == 'true'
+        shell: bash
+        env:
+          SHADOW_SOURCE_SHA: ${{ steps.origin.outputs.source_sha }}
+        run: |
+          git -c advice.detachedHead=false checkout --detach "$SHADOW_SOURCE_SHA"
+          test "$(git rev-parse HEAD)" = "$SHADOW_SOURCE_SHA"
+
+      - name: Require an encryption recipient
+        if: steps.origin.outputs.collect == 'true'
+        shell: bash
+        env:
+          MODEL_A_SHADOW_RECIPIENT_PEM: ${{ vars.MODEL_A_SHADOW_RECIPIENT_PEM }}
+        run: |
+          if [[ -z "${MODEL_A_SHADOW_RECIPIENT_PEM//[[:space:]]/}" ]]; then
+            echo "Shadow stopped because the public encryption recipient is missing."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v5
+        if: steps.origin.outputs.collect == 'true'
+        with:
+          node-version: 20
+          package-manager-cache: false
+
+      - uses: actions/setup-python@v6
+        if: steps.origin.outputs.collect == 'true'
+        with:
+          python-version: '3.12'
+
+      - name: Build the verified comparison runtime
+        if: steps.origin.outputs.collect == 'true'
+        working-directory: backend
+        shell: bash
+        run: |
+          npm ci
+          npm run build
+          npm run build:model-a
+          python -m pip install --only-binary=:all: -r experiments/a-count-inputs/requirements.txt 'scipy==1.17.0'
+
+      - name: Collect and encrypt private evidence
+        if: steps.origin.outputs.collect == 'true'
+        id: evidence
+        shell: bash
+        env:
+          SHADOW_SOURCE_ID: ${{ steps.origin.outputs.source_id }}
+          SHADOW_SOURCE_SHA: ${{ steps.origin.outputs.source_sha }}
+          SHADOW_SOURCE_ATTEMPT: ${{ steps.origin.outputs.source_attempt }}
+          MODEL_A_SHADOW_RECIPIENT_PEM: ${{ vars.MODEL_A_SHADOW_RECIPIENT_PEM }}
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_WATCHDOG_READONLY_TOKEN: ${{ secrets.TURSO_WATCHDOG_READONLY_TOKEN }}
+        run: bash scripts/ci/model-a-shadow-collect.sh
+
+      - name: Upload encrypted evidence
+        if: steps.evidence.outputs.archived == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.origin.outputs.artifact_name }}
+          path: ${{ runner.temp }}/model-a-shadow.cms
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 90
