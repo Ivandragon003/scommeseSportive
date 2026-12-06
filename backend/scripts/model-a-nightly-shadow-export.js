@@ -3,16 +3,18 @@
 
 // Local, SELECT-only exports from committed Nightly evidence. No model or provider imports.
 const { createHash, randomUUID } = require('node:crypto');
-const { linkSync, mkdirSync, rmSync, writeFileSync } = require('node:fs');
+const { linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { dirname, join, resolve } = require('node:path');
 const { gunzipSync } = require('node:zlib');
 const { readOnlyClient } = require('./recover-recommendation-technical');
+const { deduplicateShadowOffers, hashCanonical, semanticSelectionKey, QUOTE_MAX_AGE_MS } = require('./model-a-shadow-dedup');
+const { extractCorrectedSporting } = require('./model-a-shadow-bridge/capture');
 
 const STAGES = 'nightly-a-stages-v1';
 const STAGE_ENVELOPE = 'nightly-a-stages-envelope-v1';
 const AUDIT = 'model-a-nightly-stage-audit-export-v1';
 const SHADOW = 'a-confidence-shadow-v1';
-const QUOTE_MAX_AGE_MS = 300_000;
+const STAGE_INPUT = 'model-a-nightly-shadow-observations-v1';
 const JOB_PAGE_SIZE = 50;
 const MAX_STAGE_BYTES = 16 * 1024 * 1024;
 const HASH = /^[a-f0-9]{64}$/;
@@ -22,11 +24,11 @@ const QUOTE_FIELDS = ['market', 'selection', 'side', 'line', 'team', 'odds', 'bo
   'capturedAt', 'updatedAt', 'timestampEvidence', 'priceType', 'usedSyntheticOdds'];
 const QUALITY_FIELDS = ['dataQuality', 'dataWarnings', 'uncertaintyFactor', 'calibrationSampleSize',
   'calibrationReliability', 'categoryCalibrationStatus', 'companionOddsAvailable', 'edgeNoVig'];
+const CORE_PROBABILITIES = ['homeWin', 'draw', 'awayWin', 'btts', 'bttsNo',
+  ...['05', '15', '25', '35', '45'].flatMap(line => [`over${line}`, `under${line}`])];
 
 const sha256 = value => createHash('sha256').update(value).digest('hex');
-const canonical = value => Array.isArray(value) ? value.map(canonical) : record(value)
-  ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
-const hash = value => sha256(JSON.stringify(canonical(value)));
+const hash = hashCanonical;
 const record = value => !!value && typeof value === 'object' && !Array.isArray(value);
 const pick = (value, fields) => Object.fromEntries(fields.filter(key => value[key] !== undefined).map(key => [key, value[key]]));
 const fail = code => { const error = new Error(code); error.code = code; throw error; };
@@ -132,7 +134,7 @@ async function loadObservations(client, runId, cutoff, { candidateSnapshots = fa
       if (observation.reason) count(excludedFixtures, observation.reason);
       else {
         const { snapshot } = observation;
-        observation.snapshot = candidateSnapshots ? { forecasts: { A: snapshot.forecasts?.A },
+        observation.snapshot = candidateSnapshots ? { match: snapshot.match, forecasts: { A: snapshot.forecasts?.A },
           quoteSnapshots: { A: snapshot.quoteSnapshots?.A } } : undefined;
         observations.push(observation);
       }
@@ -203,7 +205,6 @@ async function exportAudit(client, scope, cutoff, resultSource) {
     coverage: { fixtures: scope.fixtures, excludedFixtures: scope.excludedFixtures, excludedOutcomes } };
 }
 
-const semanticKey = quote => JSON.stringify([quote.market, quote.side, quote.line ?? null, quote.team ?? null, quote.playerId ?? null]);
 const equalNumber = (a, b) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1e-10;
 const exactQuote = (q, item) => record(q) && record(item)
   && q.selection === item.selection && q.bookmaker === item.bookmakerName && q.odds === item.bookmakerOdds;
@@ -249,7 +250,7 @@ function candidateRows(observation, at, excludedRows, diagnosticOnlyRows) {
     const stage = candidates[0], quote = stage?.quote, warnings = item.dataWarnings;
     const probability = item.ourProbability / 100, ev = item.expectedValue / 100;
     const updated = utc(quote?.updatedAt), quoteCaptured = utc(quote?.capturedAt);
-    const selectionKey = quote && semanticKey(quote);
+    const selectionKey = quote && semanticSelectionKey(quote);
     if (!(at < kickoff) || Number(row.fixture_unplayed) !== 1) reason = 'fixture_started_or_result_present';
     else if (utc(row.current_kickoff_at) !== kickoff) reason = 'fixture_kickoff_changed';
     else if (candidates.length !== 1 || stage.market !== quote.market || stage.selection !== item.selection || stage.canonicalRank !== rank + 1
@@ -290,6 +291,73 @@ function exportCandidates(scope, extractedAt) {
   return candidates;
 }
 
+const probabilityVector = value => record(value) && Object.values(value).every(number =>
+  Number.isFinite(number) && number >= 0 && number <= 1);
+
+function exportStageInput(scope, extractedAt) {
+  const excludedObservations = {}, observationCoverage = [], correctedSporting = {}, fixtures = [], packets = [];
+  for (const observation of scope.observations) {
+    const { row, snapshot, packet, kickoff, observed, captured, decided, provenance } = observation;
+    const forecast = snapshot?.forecasts?.A, raw = forecast?.probabilities?.raw;
+    const decision = forecast?.probabilities?.decision;
+    const forecastAt = utc(forecast?.asOf), model = forecast?.model;
+    const aggregateBoards = packet.boards.filter(board => board?.kind === 'aggregate');
+    let reason;
+    if (!(decided <= extractedAt && extractedAt < kickoff) || Number(row.fixture_unplayed) !== 1) reason = 'fixture_started_or_result_present';
+    else if (utc(row.current_kickoff_at) !== kickoff) reason = 'fixture_kickoff_changed';
+    else if (!modelIdentity(model) || model.version !== row.model_version || !(forecastAt <= observed)
+      || aggregateBoards.length !== 1 || utc(aggregateBoards[0].asOf) !== forecastAt
+      || !(forecastAt <= utc(aggregateBoards[0].inferredAt) && utc(aggregateBoards[0].inferredAt) <= observed)
+      || !['version', 'codeHash', 'configHash', 'stateHash', 'source'].every(key => aggregateBoards[0].model?.[key] === model[key])) {
+      reason = 'aggregate_forecast_identity_unverified';
+    } else if (!probabilityVector(raw) || !CORE_PROBABILITIES.every(key => Object.hasOwn(raw, key))) {
+      reason = 'raw_probability_vector_missing_or_invalid';
+    } else if (!probabilityVector(decision)) reason = 'decision_probability_vector_missing_or_invalid';
+    observationCoverage.push({ matchId: row.match_id, packetHash: provenance.packetHash,
+      providerEventId: id(packet.providerEventId) ? packet.providerEventId : null,
+      capture: pick(packet.coverage ?? {}, ['appQuotesLoaded', 'bookmakerSheetsLoaded', 'inferencePasses',
+        'capturedBoards', 'captureFailures', 'omittedBoards', 'omission']),
+      status: reason ?? 'captured' });
+    if (reason) { count(excludedObservations, reason); continue; }
+    let corrected = null, correctedReason;
+    try { corrected = extractCorrectedSporting(snapshot, packet, aggregateBoards[0]); }
+    catch (error) {
+      if (!/^[a-z][a-z0-9_]{0,80}$/.test(error.code ?? '')) throw error;
+      correctedReason = error.code;
+    }
+    const correctedSportingStatus = corrected ? 'captured' : correctedReason ?? 'corrected_sporting_evidence_absent';
+    count(correctedSporting, correctedSportingStatus);
+    fixtures.push({ ...provenance, competition: snapshot.match?.competition ?? null, family: 'A', jobId: row.job_id,
+      originInputId: row.origin_input_id, originDecisionId: row.origin_decision_id, forecastAt: iso(forecastAt),
+      observedAt: iso(observed), captureCompletedAt: packet.captureCompletedAt, inputCapturedAt: iso(captured),
+      model: pick(model, ['source', 'version', 'codeHash', 'configHash', 'stateHash']),
+      inputAvailableThrough: null, inputAvailability: 'technical_only', rigorousEligible: false,
+      rawProbabilities: raw, rawProbabilitySha256: hashCanonical(raw),
+      decisionProbabilities: decision, decisionProbabilitySha256: hashCanonical(decision),
+      aggregateBoardId: aggregateBoards[0].boardId, aggregateInferredAt: aggregateBoards[0].inferredAt,
+      correctedSportingStatus, ...(corrected ? { correctedSporting: corrected } : {}) });
+    packets.push(packet);
+  }
+  const { counts, offers } = deduplicateShadowOffers(packets);
+  const offersByMatch = new Map();
+  for (const offer of offers) {
+    const match = offersByMatch.get(offer.matchId) ?? [];
+    match.push(offer);
+    offersByMatch.set(offer.matchId, match);
+  }
+  for (const fixture of fixtures) fixture.offers = offersByMatch.get(fixture.matchId) ?? [];
+  fixtures.sort((a, b) => a.matchId.localeCompare(b.matchId));
+  const coverage = { fixtures: scope.fixtures, excludedFixtures: scope.excludedFixtures, excludedObservations,
+    observationCoverage, correctedSporting, offers: counts };
+  const payload = { schemaVersion: STAGE_INPUT, family: 'A', readOnly: true, runId: scope.runId,
+    extractedAt: iso(extractedAt), contentAvailability: 'technical_only', rigorousEligible: false,
+    timingBasis: { forecast: 'immutable_nightly_execution', quoteUpdate: 'provider_market_or_bookmaker_update',
+      quoteObserved: 'local_provider_snapshot_capture', quoteFreshness: 'relative_to_forecast',
+      upstreamAvailability: 'unattested' }, fixtures, coverage };
+  const document = { ...payload, captureBindingSha256: hashCanonical({ runId: scope.runId, fixtures }) };
+  return { ...document, contentSha256: hashCanonical(document) };
+}
+
 function writeExclusive(output, document, validate) {
   const target = resolve(output), directory = dirname(target);
   mkdirSync(directory, { recursive: true });
@@ -306,7 +374,7 @@ function writeExclusive(output, document, validate) {
 
 function parseArgs(argv) {
   const [mode, ...flags] = argv, values = new Map();
-  if (!['candidates', 'audit'].includes(mode)) fail('export_mode_required');
+  if (!['candidates', 'audit', 'stage-input'].includes(mode)) fail('export_mode_required');
   const allowed = ['--run-id', '--out', ...(mode === 'audit' ? ['--cutoff', '--result-source'] : [])];
   for (let index = 0; index < flags.length; index += 2) {
     const [key, value] = flags.slice(index, index + 2);
@@ -331,24 +399,46 @@ async function main(argv = process.argv.slice(2), options = {}) {
     client = require('@libsql/client').createClient({ url: env.TURSO_DATABASE_URL.trim(), authToken: env.TURSO_WATCHDOG_READONLY_TOKEN.trim() });
   }
   try {
-    const scope = await loadObservations(client, runId, mode === 'audit' ? cutoff : clock(), { candidateSnapshots: mode === 'candidates' });
-    const document = mode === 'audit' ? await exportAudit(client, scope, cutoff, resultSource) : exportCandidates(scope, clock());
-    const report = { mode, runId, rows: document.rows?.length ?? document.observations.length,
-      ...(document.outcomes ? { outcomes: document.outcomes.length } : {}), coverage: document.coverage };
+    const scope = await loadObservations(client, runId, mode === 'audit' ? cutoff : clock(), { candidateSnapshots: mode !== 'audit' });
+    const document = mode === 'audit' ? await exportAudit(client, scope, cutoff, resultSource)
+      : mode === 'stage-input' ? exportStageInput(scope, clock()) : exportCandidates(scope, clock());
+    const { observationCoverage: _, ...coverage } = document.coverage;
+    const report = { mode, runId, rows: (document.rows ?? document.observations ?? document.fixtures).length,
+      ...(document.outcomes ? { outcomes: document.outcomes.length } : {}), coverage };
     if (mode === 'candidates' && !document.rows.length) {
       log(JSON.stringify(report));
       fail('no_fresh_ranked_candidates');
     }
-    writeExclusive(out, document, mode === 'candidates' ? () => {
+    if (mode === 'stage-input' && !document.fixtures.length) {
+      log(JSON.stringify(report));
+      fail('no_prematch_stage_observations');
+    }
+    const validate = mode === 'audit' ? undefined : () => {
       const now = clock();
-      if (now < utc(document.extractedAt) || !document.rows.every(row => freshCandidate(row, now))) fail('candidate_expired_before_publication');
-    } : undefined);
+      if (mode === 'stage-input') {
+        if (now < utc(document.extractedAt) || !document.fixtures.every(row => now < utc(row.kickoffAt))) {
+          fail('shadow_stage_kickoff_before_publication');
+        }
+      } else if (now < utc(document.extractedAt) || !document.rows.every(row => freshCandidate(row, now))) fail('candidate_expired_before_publication');
+    };
+    try { writeExclusive(out, document, validate); }
+    catch (error) {
+      if (mode !== 'stage-input' || error.code !== 'export_output_exists') throw error;
+      const prior = parse(readFileSync(out, 'utf8'));
+      const { contentSha256, ...priorBody } = prior ?? {};
+      if (prior?.schemaVersion !== STAGE_INPUT || prior.runId !== runId
+        || hashCanonical(priorBody) !== contentSha256
+        || hashCanonical({ runId, fixtures: prior.fixtures }) !== document.captureBindingSha256
+        || prior.captureBindingSha256 !== document.captureBindingSha256) fail('shadow_stage_output_conflict');
+      log(JSON.stringify({ ...report, reused: true }));
+      return prior;
+    }
     log(JSON.stringify(report));
     return document;
   } finally { if (!options.client) await client.close(); }
 }
 
-module.exports = { main, loadObservations, exportAudit, exportCandidates };
+module.exports = { main, decodeStages, loadObservations, exportAudit, exportCandidates, exportStageInput, hashCanonical };
 if (require.main === module) main().catch(error => {
   console.error(JSON.stringify({ ok: false, code: /^[a-z][a-z0-9_]{0,80}$/.test(error.code ?? '') ? error.code : 'nightly_shadow_export_failed' }));
   process.exitCode = 1;

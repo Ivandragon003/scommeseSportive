@@ -5,8 +5,9 @@ const { createHash } = require('node:crypto');
 const { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
+const { gzipSync } = require('node:zlib');
 const { createClient } = require('@libsql/client');
-const { main, loadObservations } = require('../scripts/model-a-nightly-shadow-export');
+const { main, decodeStages, loadObservations, hashCanonical } = require('../scripts/model-a-nightly-shadow-export');
 const { evaluateBundle } = require('../scripts/model-a-nightly-stage-audit');
 const { ResearchStore, researchHash } = require('../dist/research/ResearchStore');
 const { ResearchRecommendationStore, VIRTUAL_RECOMMENDATION_POLICY } = require('../dist/research/ResearchRecommendationStore');
@@ -30,12 +31,15 @@ const quote = { market: '1x2', selection: 'homeWin', side: 'home', odds: 2, book
   capturedAt: FORECAST, updatedAt: UPDATED, priceType: 'prematch', timestampEvidence: 'provider_update' };
 const supportQuote = { ...quote, selection: 'awayWin', side: 'away', odds: 4 };
 const prefilterQuote = { ...quote, selection: 'draw', side: 'draw', odds: 3 };
+const RAW = { homeWin: .64, awayWin: .2, draw: .16, btts: .5, bttsNo: .5,
+  over05: .9, under05: .1, over15: .75, under15: .25, over25: .5, under25: .5,
+  over35: .25, under35: .75, over45: .1, under45: .9 };
 const ranked = { ...quality, selection: quote.selection, bookmakerOdds: quote.odds, bookmakerName: quote.bookmaker,
   ourProbability: 65, calibratedProbability: 65, blendedProbability: 65, expectedValue: 30, confidence: 'LOW' };
 const request = (mode, file, flags = []) => [mode, '--run-id', RUN, '--out', file, ...flags];
 const noLog = () => {};
 
-async function setup({ corruptEnvelope = false } = {}) {
+async function setup({ corruptEnvelope = false, includeCorrected = false, alterCorrected = false } = {}) {
   const directory = mkdtempSync(join(tmpdir(), 'nightly-shadow-export-'));
   const db = createClient({ url: 'file::memory:' });
   // Keep the real SQLite transaction on the private memory connection.
@@ -84,7 +88,7 @@ async function setup({ corruptEnvelope = false } = {}) {
   const sharedOdds = { source: 'odds_api', capturedAt: FORECAST, odds: { homeWin: 2, awayWin: 4, draw: 3 },
     bookmakerBySelection: { homeWin: quote.bookmaker, awayWin: quote.bookmaker, draw: quote.bookmaker } };
   const packet = { policyVersion: CANONICAL_RECOMMENDATION_POLICY, model, asOf: FORECAST, odds: sharedOdds,
-    probabilities: { raw: { homeWin: .64, awayWin: .2, draw: .16 }, decision: { homeWin: .65 } }, ranked: [ranked], selected: ranked };
+    probabilities: { raw: RAW, decision: { homeWin: .65 } }, ranked: [ranked], selected: ranked };
   const discarded = { ...ranked, selection: supportQuote.selection, bookmakerOdds: supportQuote.odds,
     isValueBet: false, ourProbability: 20, expectedValue: -20 };
   const prefilter = { ...ranked, selection: prefilterQuote.selection, bookmakerOdds: prefilterQuote.odds,
@@ -96,13 +100,26 @@ async function setup({ corruptEnvelope = false } = {}) {
       candidateBoard: { groups, values: [prefilter] },
       result: { matchId: MATCH, canonicalRecommendation: packet, valueOpportunities: [ranked, discarded] } });
   }
-  const stages = capture.envelope(OBSERVED, quotes.length, 1, 'fixture-provider');
+  let stages = capture.envelope(OBSERVED, quotes.length, 1, 'fixture-provider');
+  if (includeCorrected) {
+    const observed = capture.snapshot(OBSERVED, quotes.length, 1, 'fixture-provider');
+    observed.boards.find(board => board.kind === 'aggregate').correctedSporting = {
+      schema: 'a-observed-corrected-sporting-v1', model, matchId: MATCH, forecastAt: FORECAST,
+      rawProbabilities: RAW, shotMeans: null, targetTeams: { homeTeamId: 'home-team', awayTeamId: 'away-team' },
+      parameterUse: { producerId: 'PredictionService.fitModelForCompetition.raw-v1',
+        homeAdvantageEncoding: 'raw', rawOrStored: .38, effectiveLoaded: alterCorrected ? .38 : .19,
+        appliedScale: .5, parameterRecordSha256: 'c'.repeat(64) },
+    };
+    const sealed = Buffer.from(JSON.stringify(observed));
+    stages = { ...stages, byteLength: sealed.length, payloadSha256: DIGEST(sealed),
+      payload: gzipSync(sealed).toString('base64') };
+  }
   if (corruptEnvelope) stages.payloadSha256 = 'f'.repeat(64);
   time = Date.parse(OBSERVED);
   await execution.commitBatch([execution.stagePreparedFixture({
     jobId: job.id, leaseToken: job.leaseToken, originInputId: job.originInputId,
     inputSnapshot: { observedAt: OBSERVED, quotes, quoteSnapshots: { A: quotes },
-      forecasts: { A: packet }, match: { matchId: MATCH, kickoffAt: KICKOFF },
+      forecasts: { A: packet }, match: { matchId: MATCH, kickoffAt: KICKOFF, competition: 'Serie A' },
       metadata: { originInputId: job.originInputId, policy: policy.descriptor, nightlyAStages: stages } },
     decisions: ['A', 'C'].map(family => ({ family, modelVersion: family === 'A' ? model.version : 'diagnostic-c',
       originDecisionId: job.originDecisionIds[family], action: 'ABSTAIN', reason: 'fixture-only', validated: false, recommended: false })),
@@ -137,6 +154,7 @@ test('Nightly candidate CLI projects only fresh ranked A observations and leaves
     const snapshot = JSON.parse(stored.snapshot_json);
     assert.equal(snapshot.metadata.nightlyAStages.schemaVersion, 'nightly-a-stages-envelope-v1');
     assert.equal(snapshot.metadata.nightlyAStages.codec, 'gzip+base64');
+    assert.equal(decodeStages(snapshot.metadata.nightlyAStages).matchId, MATCH);
     assert.equal(stored.input_hash, researchHash(snapshot));
     assert.equal(snapshot.metadata.nightlyAStages.payloadSha256, file.rows[0].envelopePayloadHash);
     assert.equal(file.rows[0].cohort, 'ranked_candidate');
@@ -146,6 +164,88 @@ test('Nightly candidate CLI projects only fresh ranked A observations and leaves
     assert.ok(!('outcome' in file.rows[0]) && !('stakeCents' in file.rows[0]));
     await assert.rejects(main(request('candidates', output), options), { code: 'export_output_exists' });
     assert.ok(!readdirSync(fixture.directory).some(name => name.startsWith('.nightly-shadow-')));
+  } finally { fixture.close(); }
+});
+
+test('pre-kickoff stage input binds the exact raw vector, suppresses equivalent offers and reuses an identical retry', async () => {
+  const fixture = await setup();
+  try {
+    const output = join(fixture.directory, 'stage-input.json');
+    let at = Date.parse(NOW);
+    const options = { client: fixture.client, clock: () => at, log: noLog };
+    const doc = await main(request('stage-input', output), options);
+    assert.equal(doc.schemaVersion, 'model-a-nightly-shadow-observations-v1');
+    assert.equal(doc.fixtures.length, 1);
+    const [observation] = doc.fixtures;
+    assert.deepEqual(observation.rawProbabilities, RAW);
+    assert.equal(observation.rawProbabilitySha256, hashCanonical(observation.rawProbabilities));
+    assert.deepEqual(observation.decisionProbabilities, { homeWin: .65 });
+    assert.equal(observation.decisionProbabilitySha256, hashCanonical(observation.decisionProbabilities));
+    assert.equal(observation.inputAvailableThrough, null);
+    assert.equal(doc.contentAvailability, 'technical_only');
+    assert.equal(doc.rigorousEligible, false);
+    assert.equal(observation.rigorousEligible, false);
+    assert.equal(doc.timingBasis.quoteUpdate, 'provider_market_or_bookmaker_update');
+    assert.equal(observation.correctedSportingStatus, 'corrected_sporting_evidence_absent');
+    assert.equal(Object.hasOwn(observation, 'correctedSporting'), false);
+    assert.deepEqual(doc.coverage.observationCoverage, [{ matchId: MATCH, packetHash: observation.packetHash,
+      providerEventId: 'fixture-provider', capture: { appQuotesLoaded: 3, bookmakerSheetsLoaded: 1,
+        inferencePasses: 2, capturedBoards: 2, captureFailures: 0 }, status: 'captured' }]);
+    assert.equal(observation.competition, 'Serie A');
+    assert.equal(observation.model.version, model.version);
+    assert.equal(doc.coverage.offers.enteredRows, 6);
+    assert.equal(observation.offers.length, 3);
+    assert.ok(observation.offers.every(offer => offer.primary.boardKind === 'bookmaker'
+      && offer.provenance.length === 2));
+    assert.ok(observation.offers.every(offer => offer.quote.updatedAt === UPDATED && offer.quote.capturedAt === FORECAST
+      && offer.primary.forecastAt === FORECAST && offer.primary.inferredAt === OBSERVED));
+    assert.ok(doc.fixtures.every(fixture => !Object.hasOwn(fixture, 'outcome')));
+    assert.ok(!fixture.queries.some(statement => statement.sql.includes('final_observations')));
+    const bytes = readFileSync(output);
+    at += 1000;
+    assert.deepEqual(await main(request('stage-input', output), options), doc);
+    assert.deepEqual(readFileSync(output), bytes);
+    const altered = structuredClone(doc);
+    altered.fixtures[0].rawProbabilities.homeWin = .5;
+    writeFileSync(output, JSON.stringify(altered));
+    await assert.rejects(main(request('stage-input', output), options), { code: 'shadow_stage_output_conflict' });
+  } finally { fixture.close(); }
+});
+
+test('stage input transfers corrected sporting evidence only from the sealed aggregate board', async () => {
+  for (const alterCorrected of [false, true]) {
+    const fixture = await setup({ includeCorrected: true, alterCorrected });
+    try {
+      const output = join(fixture.directory, 'stage-input.json');
+      const doc = await main(request('stage-input', output), {
+        client: fixture.client, clock: () => Date.parse(NOW), log: noLog,
+      });
+      const [observation] = doc.fixtures;
+      assert.equal(observation.correctedSportingStatus === 'captured', !alterCorrected);
+      assert.equal(doc.coverage.correctedSporting[observation.correctedSportingStatus], 1);
+      assert.equal(doc.contentAvailability, 'technical_only');
+      if (alterCorrected) assert.equal(Object.hasOwn(observation, 'correctedSporting'), false);
+      else {
+        assert.deepEqual(observation.correctedSporting.rawProbabilities, RAW);
+        assert.equal(observation.correctedSporting.rawProbabilitySha256, observation.rawProbabilitySha256);
+        assert.equal(observation.correctedSporting.parameterUse.effectiveLoaded, .19);
+        assert.deepEqual(observation.correctedSporting.targetTeams, { homeTeamId: 'home-team', awayTeamId: 'away-team' });
+        const { contentSha256, ...body } = doc;
+        assert.equal(contentSha256, hashCanonical(body));
+      }
+    } finally { fixture.close(); }
+  }
+});
+
+test('the stage-input export refuses to publish a fixture that kicks off during publication', async () => {
+  const fixture = await setup();
+  try {
+    const output = join(fixture.directory, 'stage-input.json');
+    const ticks = [Date.parse(NOW), Date.parse(NOW), Date.parse(KICKOFF)];
+    await assert.rejects(main(request('stage-input', output), {
+      client: fixture.client, clock: () => ticks.shift(), log: noLog,
+    }), { code: 'shadow_stage_kickoff_before_publication' });
+    assert.equal(existsSync(output), false);
   } finally { fixture.close(); }
 });
 
@@ -171,6 +271,13 @@ test('tampered stage gzip envelope cannot enter either export', async () => {
     assert.deepEqual(bad.excludedFixtures, { stage_observation_envelope_invalid: 1 });
     assert.equal(bad.observations.length, 0);
   } finally { fixture.close(); }
+});
+
+test('the public stage decoder retains legacy omission packets and rejects unsigned nonempty packets', () => {
+  const omitted = { schemaVersion: 'nightly-a-stages-v1', boards: [],
+    coverage: { capturedBoards: 0, omission: 'capture_size_limit' } };
+  assert.deepEqual(decodeStages(omitted), omitted);
+  assert.equal(decodeStages({ ...omitted, boards: [{ kind: 'aggregate' }] }), null);
 });
 
 test('the outcome export uses only same-fixture Understat goal locks available by the stated cutoff', async () => {
@@ -228,7 +335,7 @@ test('job paging does not impose a run-size limit or retrieve multiple large sna
 });
 
 const localShadow = process.env.MODEL_A_SHADOW_TEST_ARTIFACT;
-test('a fresh SELECT export is accepted by the unchanged local shadow runner', { skip: !localShadow }, async () => {
+test('a fresh SELECT export is accepted by the local Python shadow runner', { skip: !localShadow }, async () => {
   const fixture = await setup();
   try {
     const candidates = join(fixture.directory, 'candidates.json'), training = join(fixture.directory, 'history.json');

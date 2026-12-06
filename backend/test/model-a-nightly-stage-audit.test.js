@@ -128,6 +128,55 @@ test('primary collapses retries of unchanged provider update across jobs and cap
  assert.equal(report.primary.rows,2);assert.equal(report.primary.retryDuplicates,2);
  assert.equal(report.primary.processes['bookmaker|operational_opportunity'].stages.decision.count,1);
 });
+test('primary balances fixtures, selections and bookmakers after alias normalization on the paired cohort', () => {
+ const b = fixture(), packet = b.observations[0], first = packet.boards[0].rows[0];
+ const under = packet.boards[0].rows[1];
+ packet.boards[0].rows = [first, under, {
+  ...clone(first), rowId: 'legacy-over', selection: 'over2.5', quote: { ...first.quote, selection: 'over2.5' },
+ }, {
+  ...clone(first), rowId: 'second-offer-same-book', quote: { ...first.quote, odds: 2.1 },
+ }];
+ // With two books and two offers at the first one, weights on the Over
+ // selection are 1/8, 1/8 and 1/4. The Under selection has 1/2.
+ const secondBook = { ...clone(packet.boards[0]), boardId: 'second-book', rows: [{
+  ...clone(first), rowId: 'other-book-offer',
+  quote: { ...first.quote, bookmaker: 'Another Book' },
+  probabilities: { ...first.probabilities, contextual: .4, calibrated: .5, marketNoVig: null },
+ }] };
+ packet.boards.push(secondBook);
+ const another = clone(packet);
+ another.jobId = 'job-2';
+ another.matchId = 'match-2';
+ another.boards = [{ ...another.boards[0], rows: [another.boards[0].rows[0]] }];
+ b.observations.push(another);
+ b.outcomes.push({ ...b.outcomes[0], id: 'result-2', matchId: 'match-2' });
+ const report = evaluateBundle(b, options);
+ assert.equal(report.primary.rows, 5);
+ assert.equal(report.primary.retryDuplicates, 1);
+ const pair = report.primary.processes['bookmaker|operational_opportunity'].paired.contextual_to_calibrated;
+ assert.equal(pair.count, 5);
+ assert.equal(pair.metrics.contextual.totalWeight, 2);
+ assert.ok(Math.abs(pair.metrics.contextual.brier - .08) < 1e-12);
+ assert.ok(Math.abs(pair.metrics.contextual.observedRate - .75) < 1e-12);
+ assert.equal(pair.metrics.contextual.deciles[4].weight, .25);
+ // Missing comparison stages remove that observation from both arms.
+ secondBook.rows[0].probabilities.calibrated = null;
+ const paired = evaluateBundle(b, options).primary.processes['bookmaker|operational_opportunity'].paired.contextual_to_calibrated;
+ assert.equal(paired.count, 4);
+ assert.ok(Math.abs(paired.metrics.contextual.brier - .04) < 1e-12);
+});
+test('an unchanged quote stays separately observed when probability stages or admission change', () => {
+ const b = fixture(), packet = b.observations[0], original = packet.boards[0];
+ const updated = clone(original);
+ updated.boardId = 'new-stage';
+ updated.rows = [updated.rows[0]];
+ updated.rows[0].status = 'emitted_opportunity';
+ updated.rows[0].probabilities.contextual = .7;
+ packet.boards.push(updated);
+ const report = evaluateBundle(b, options);
+ assert.equal(report.primary.rows, 3);
+ assert.equal(report.primary.retryDuplicates, 0);
+});
 test('reliability is independent of EV, allocation, thresholds and confidence labels',()=>{
  const original=fixture(),modified=clone(original);
  for(const row of modified.observations[0].boards[0].rows){row.ev=1000;row.qualityEvidence={dynamicEvThreshold:999};row.confidence='LOW';}

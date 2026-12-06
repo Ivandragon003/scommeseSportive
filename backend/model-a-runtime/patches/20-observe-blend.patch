@@ -1,0 +1,225 @@
+--- a/models/value/ValueBettingEngine.ts
++++ b/models/value/ValueBettingEngine.ts
+@@ -215,7 +215,29 @@
+   }>;
+ }
+ 
++export interface NativeBlendObservation {
++  selection: string;
++  origin: 'vig' | 'board';
++  category: MarketCategory;
++  odds: number;
++  companionOdds: number[];
++  calibrationInput: number;
++  calibrationStatus: 'none' | 'applied' | 'global_fallback' | 'insufficient_sample';
++  modelProbability: number;
++  marketProbabilityNoVig: number;
++  modelWeight: number;
++  marketWeight: number;
++  outputProbability: number;
++  learnedWeightApplied: boolean;
++  applied: boolean;
++  hasCompanionOdds: boolean;
++  uncertaintyFactor: number;
++  dataQuality: number;
++}
++
+ export interface ValueAnalysisContext {
++  /** Optional Nightly observation before any EV/confidence filtering. */
++  onNativeBlend?: (observation: NativeBlendObservation) => void;
+   /** Optional observer only; inputs remain unchanged and failures never affect inference. */
+   onEffectiveProbability?: (selection: string, probability: number, origin: 'vig' | 'board') => void;
+   richnessScore?: number;
+@@ -1258,9 +1280,11 @@
+     dataQuality: number;
+     applied: boolean;
+     learnedWeightApplied: boolean;
++    observedModelWeight?: number;
+   } {
+     if (context.enableMarketBlending !== true || !Number.isFinite(marketProbabilityNoVig) || marketProbabilityNoVig <= 0 || marketProbabilityNoVig >= 1) {
+-      return { probability: modelProbability, modelWeight: 1, marketWeight: 0, dataQuality: 1 - uncertaintyFactor, applied: false, learnedWeightApplied: false };
++      return { probability: modelProbability, modelWeight: 1, marketWeight: 0, dataQuality: 1 - uncertaintyFactor, applied: false, learnedWeightApplied: false,
++        ...(context.onNativeBlend ? { observedModelWeight: 1 } : {}) };
+     }
+ 
+     const dataQuality = this.computeDataQualityScore(category, context, hasCompanionOdds, uncertaintyFactor);
+@@ -1299,6 +1323,7 @@
+       dataQuality,
+       applied: true,
+       learnedWeightApplied,
++      ...(context.onNativeBlend ? { observedModelWeight: modelWeight } : {}),
+     };
+   }
+ 
+@@ -2355,6 +2380,16 @@
+         uncertaintyFactor
+       );
+       const effectiveProb = blended.probability;
++      if (context.onNativeBlend && blended.observedModelWeight !== undefined) {
++        try {
++          context.onNativeBlend({ selection: key, origin: 'vig', category, odds, companionOdds: allOdds.slice(1),
++            calibrationInput: Number(ourProb), calibrationStatus: calibration.status, modelProbability: calibration.probability,
++            marketProbabilityNoVig: impliedNoVig, modelWeight: blended.observedModelWeight,
++            marketWeight: 1 - blended.observedModelWeight, outputProbability: effectiveProb,
++            learnedWeightApplied: blended.learnedWeightApplied, applied: blended.applied, hasCompanionOdds,
++            uncertaintyFactor, dataQuality: blended.dataQuality });
++        } catch { /* observer only */ }
++      }
+       if (context.onEffectiveProbability) {
+         try { context.onEffectiveProbability(key, effectiveProb, 'vig'); } catch { /* observer only */ }
+       }
+@@ -2519,6 +2554,16 @@
+         uncertaintyFactor
+       );
+       const effectiveProb = blended.probability;
++      if (context.onNativeBlend && blended.observedModelWeight !== undefined) {
++        try {
++          context.onNativeBlend({ selection: key, origin: 'board', category, odds, companionOdds: allOdds.slice(1),
++            calibrationInput: rawProb, calibrationStatus: calibration.status, modelProbability: calibration.probability,
++            marketProbabilityNoVig: impliedNoVig, modelWeight: blended.observedModelWeight,
++            marketWeight: 1 - blended.observedModelWeight, outputProbability: effectiveProb,
++            learnedWeightApplied: blended.learnedWeightApplied, applied: blended.applied, hasCompanionOdds,
++            uncertaintyFactor, dataQuality: blended.dataQuality });
++        } catch { /* observer only */ }
++      }
+       if (context.onEffectiveProbability) {
+         try { context.onEffectiveProbability(key, effectiveProb, 'board'); } catch { /* observer only */ }
+       }
+--- a/models/value/EnhancedMarketAnalysis.ts
++++ b/models/value/EnhancedMarketAnalysis.ts
+@@ -179,6 +179,7 @@
+   analysisContext?: ValueAnalysisContext;
+   /** Optional read-only observation; never allowed to affect inference. */
+   onCalibratedProbabilities?: (probabilities: Record<string, number>) => void;
++  onFullCalibratedProbabilities?: (probabilities: Record<string, number>) => void;
+ }): {
+   coreBets: BetOpportunity[];
+   secondaryBets: BetOpportunity[];
+@@ -208,6 +209,9 @@
+     engine,
+     calibrationByFamily
+   );
++  if (params.onFullCalibratedProbabilities) {
++    try { params.onFullCalibratedProbabilities({ ...calibratedProbs }); } catch { /* observer only */ }
++  }
+   if (params.onCalibratedProbabilities) {
+     try { params.onCalibratedProbabilities({ over25: calibratedProbs.over25, under25: calibratedProbs.under25 }); }
+     catch (error) { console.error('[ModelAProspective] calibration observation failed:', error); }
+--- a/services/PredictionService.ts
++++ b/services/PredictionService.ts
+@@ -25,6 +25,7 @@
+   SingleMatchBetDecision,
+   SingleMatchBetStatus,
+   ValueAnalysisContext,
++  type NativeBlendObservation,
+ } from '../models/value/ValueBettingEngine';
+ import {
+   analyzeMarketsEnhanced,
+@@ -621,6 +622,7 @@
+ 
+ export interface PredictionResponse {
+   correctedSporting?: Record<string, any>;
++  nativeBlendObservations?: NativeBlendObservation[];
+   canonicalRecommendation?: CanonicalRecommendationPacket<BetOpportunity | BestValueOpportunityExplanation>;
+   algorithmVersion: string;
+   rankingVersion: string;
+@@ -2548,7 +2550,10 @@
+       ? this.modelAParameterUses.get(model) : undefined;
+     const nativeSporting = parameterUse && request.matchId ? {
+       schema: 'a-observed-corrected-sporting-v1', matchId: request.matchId, forecastAt: asOf,
+-      rawProbabilities: { ...probs.flatProbabilities }, shotMeans: { home: probs.shotsHome.expected, away: probs.shotsAway.expected },
++      targetTeams: { homeTeamId: request.homeTeamId, awayTeamId: request.awayTeamId },
++      rawProbabilities: { ...probs.flatProbabilities },
++      shotMeans: probs.statMarketAvailability?.shots === false ? null
++        : { home: probs.shotsHome.negBinParams.mu, away: probs.shotsAway.negBinParams.mu },
+       parameterUse: { ...parameterUse },
+     } : undefined;
+     // The charts already use these sporting forecasts; calibration below is for market analysis.
+@@ -2638,6 +2643,8 @@
+       }
+     }
+ 
++    const nativeBlendObservations: NativeBlendObservation[] = [];
++    let calibratedProbabilities: Record<string, number> | undefined;
+     const exactOverUnder: Array<{ selection: string; probability: number; origin: 'vig' | 'board' }> = [];
+     const analysisContext: ValueAnalysisContext = {
+       richnessScore: Number(context.richnessScore ?? 0.3),
+@@ -2663,6 +2670,7 @@
+       highStakes: Number(competitiveness ?? 0) >= 0.82,
+       learnedBlendWeights: calibrationProfile.learnedBlendWeights,
+       modelUncertainty,
++      ...(nativeSporting ? { onNativeBlend: (value: NativeBlendObservation) => { nativeBlendObservations.push(value); } } : {}),
+       ...(modelAProspectiveEnabled() ? { onEffectiveProbability: (selection: string, probability: number, origin: 'vig' | 'board') => {
+         if ((selection === 'over25' || selection === 'under25') && Number.isFinite(probability)) exactOverUnder.push({ selection, probability, origin });
+       } } : {}),
+@@ -2690,6 +2698,7 @@
+       maxComboLegs: 3,
+       minCombinedEV: 0.08,
+       analysisContext,
++      ...(nativeSporting ? { onFullCalibratedProbabilities: (value: Record<string, number>) => { calibratedProbabilities = value; } } : {}),
+       ...(modelAProspectiveEnabled() ? { onCalibratedProbabilities: (observed: Record<string, number>) => { prospectiveCalibrated = observed; } } : {}),
+     });
+ 
+@@ -2856,7 +2865,10 @@
+     }
+ 
+     return {
+-      ...(nativeSporting ? { correctedSporting: { ...nativeSporting, model: { ...canonicalRecommendation.model }, calibrationProfile } } : {}),
++      ...(nativeSporting ? {
++        correctedSporting: { ...nativeSporting, model: { ...canonicalRecommendation.model }, calibrationProfile, calibratedProbabilities },
++        nativeBlendObservations,
++      } : {}),
+       canonicalRecommendation,
+       algorithmVersion: ALGORITHM_VERSION,
+       rankingVersion: RANKING_VERSION,
+--- a/research/NightlyAppPredictionService.ts
++++ b/research/NightlyAppPredictionService.ts
+@@ -32,7 +32,10 @@
+         this.boardTapInstalled = true;
+       } catch { return this.predictWithTuningScope(scope, ...args); }
+     }
+-    return this.boardObserver.run(observe, () => this.predictWithTuningScope(scope, ...args));
++    const [request, options] = args;
++    return this.boardObserver.run(observe, () => this.predictWithTuningScope(scope, request, {
++      ...options, captureCorrectedSporting: true,
++    }));
+   }
+ 
+   override getAdaptiveTuningProfile(competition?: string, forceRefresh = false) {
+--- a/research/NightlyAStageCapture.ts
++++ b/research/NightlyAStageCapture.ts
+@@ -95,6 +95,9 @@
+     input: pass.sharedOdds, quotes: quotes.map(quoteView) });
+   const boardValues = new Map(pass.candidateBoard?.values.map(value => [value.selection, value]));
+   const opportunities = new Map(pass.result.valueOpportunities.map(value => [value.selection, value]));
++  const correctedSporting = pass.result.correctedSporting;
++  const rawProbabilitySha256 = correctedSporting ? researchHash(correctedSporting.rawProbabilities) : undefined;
++  const blends = new Map(pass.result.nativeBlendObservations?.map(entry => [`${entry.origin}:${entry.selection}`, entry]));
+   const rows = quotes.map(quote => {
+     const { market, selection } = quote;
+     const selectionKey = paperSelectionKey(quote);
+@@ -105,6 +108,16 @@
+     const opportunity = exact(opportunities.get(selection));
+     const prefilter = exact(boardValues.get(selection));
+     const evaluated = opportunity ?? prefilter;
++    const observed = evaluated && blends.get(`${opportunity ? 'vig' : 'board'}:${selection}`);
++    const boundBlend = observed && observed.odds === quote.odds && observed.category === evaluated?.marketCategory ? observed : null;
++    const blendEvidence = boundBlend && rawProbabilitySha256 ? {
++      schema: 'a-observed-native-blend-v1', rawProbabilitySha256, odds: boundBlend.odds, companionOdds: boundBlend.companionOdds,
++      category: boundBlend.category, calibrationInput: boundBlend.calibrationInput, calibrationStatus: boundBlend.calibrationStatus,
++      modelProbability: boundBlend.modelProbability, marketProbabilityNoVig: boundBlend.marketProbabilityNoVig,
++      modelWeight: boundBlend.modelWeight, marketWeight: boundBlend.marketWeight, outputProbability: boundBlend.outputProbability,
++      learnedWeightApplied: boundBlend.learnedWeightApplied, applied: boundBlend.applied, hasCompanionOdds: boundBlend.hasCompanionOdds,
++      uncertaintyFactor: boundBlend.uncertaintyFactor, dataQuality: boundBlend.dataQuality,
++    } : undefined;
+     const canonicalRank = packet.ranked.findIndex(item => item.selection === selection && Number(item.bookmakerOdds) === quote.odds);
+     const canonicalSelected = packet.selected?.selection === selection && Number(packet.selected.bookmakerOdds) === quote.odds;
+     const visible = canonicalRank >= 0 || (opportunity && isVisibleCanonicalTeamBet({ ...opportunity, kellyFraction: 1, suggestedStakePercent: 1 }));
+@@ -127,6 +140,7 @@
+       marketNoVigObserved: percent(evaluated?.marketProbabilityNoVig),
+       qualityEvidence: quality(evaluated),
+       calibrationInput: percent(evaluated?.modelProbability),
++      ...(blendEvidence ? { blendEvidence } : {}),
+     };
+   });
+   return { boardId, kind: pass.kind, asOf: pass.asOf, inferredAt: pass.inferredAt, model: packet.model,

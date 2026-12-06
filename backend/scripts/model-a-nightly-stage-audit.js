@@ -3,7 +3,8 @@
 // Offline only. No application construction, environment loading, providers or DB writes.
 const fs = require('node:fs');
 const { createHash } = require('node:crypto');
-const { validProbability, summarize } = require('./model-a-prospective-statistics');
+const { validProbability, loss, summarize } = require('./model-a-prospective-statistics');
+const { semanticSelectionKey } = require('./model-a-shadow-dedup');
 const { settleGoalQuote } = require('../dist/research/GoalSettlement');
 const COMMON_STAGES = ['contextual', 'calibrated', 'blended', 'decision', 'marketNoVig'];
 const STAGES = ['contextual', 'calibrationInput', 'calibrated', 'blended', 'decision', 'marketNoVig'];
@@ -58,7 +59,50 @@ function isBinaryMarket(q) {
             && typeof q.line === 'number' && Math.abs(q.line % 1) === .5
         || q.market === 'european_handicap' && Number.isSafeInteger(q.line);
 }
-function scored(rows, stage, reliability = true) {
+function bookmakerWeights(rows) {
+    const fixtures = new Map(), weights = new Map();
+    for (const row of rows) {
+        const fixture = canonical([row.matchId, time(row.kickoffAt)]);
+        if (!fixtures.has(fixture)) fixtures.set(fixture, new Map());
+        const choices = fixtures.get(fixture);
+        if (!choices.has(row.selectionKey)) choices.set(row.selectionKey, new Map());
+        const books = choices.get(row.selectionKey);
+        if (!books.has(row.bookmaker)) books.set(row.bookmaker, []);
+        books.get(row.bookmaker).push(row);
+    }
+    // Each match contributes one unit, divided over semantic outcomes, then
+    // equally over bookmaker names and distinct observations for that book.
+    for (const choices of fixtures.values())
+        for (const books of choices.values())
+            for (const offers of books.values())
+                for (const row of offers) weights.set(row.id, 1 / (choices.size * books.size * offers.length));
+    return { weights, totalWeight: fixtures.size };
+}
+function weightedScore(rows, stage, reliability, { weights, totalWeight }) {
+    const deciles = Array.from({ length: 10 }, (_, index) => ({ lower: index / 10, upper: (index + 1) / 10,
+        count: 0, weight: 0, meanPrediction: null, observedRate: null }));
+    let brier = 0, logLoss = 0, prediction = 0, outcome = 0;
+    for (const row of rows) {
+        const probability = row.probabilities[stage], weight = weights.get(row.id);
+        const score = loss(probability, row.outcome);
+        brier += weight * score.brier; logLoss += weight * score.logLoss;
+        prediction += weight * probability; outcome += weight * row.outcome;
+        if (reliability) {
+            const bin = deciles[Math.min(9, Math.floor(probability * 10))];
+            bin.count++; bin.weight += weight;
+            bin.meanPrediction = (bin.meanPrediction ?? 0) + weight * probability;
+            bin.observedRate = (bin.observedRate ?? 0) + weight * row.outcome;
+        }
+    }
+    for (const bin of deciles) if (bin.weight) { bin.meanPrediction /= bin.weight; bin.observedRate /= bin.weight; }
+    const mean = sum => totalWeight ? sum / totalWeight : null;
+    return { count: rows.length, brier: mean(brier), logLoss: mean(logLoss),
+        ...(reliability ? { deciles } : {}), distinctMatches: new Set(rows.map(r => r.matchId)).size,
+        bias: mean(prediction - outcome), meanPrediction: mean(prediction), observedRate: mean(outcome),
+        totalWeight };
+}
+function scored(rows, stage, reliability = true, weighting = null) {
+    if (weighting) return weightedScore(rows, stage, reliability, weighting);
     const samples = rows.map(r => ({ probability: r.probabilities[stage], outcome: r.outcome }));
     const summary = summarize(samples);
     if (!reliability)
@@ -78,9 +122,10 @@ function groupBy(rows, get) {
     }
     return Object.fromEntries([...groups.entries()].sort(([a], [b]) => a.localeCompare(b)));
 }
-function paired(rows, stages, reliability = true) {
+function paired(rows, stages, reliability = true, balanceBookmakers = false) {
     const cohort = rows.filter(r => stages.every(s => validProbability(r.probabilities[s])));
-    const metrics = Object.fromEntries(stages.map(s => [s, scored(cohort, s, reliability)]));
+    const weighting = balanceBookmakers ? bookmakerWeights(cohort) : null;
+    const metrics = Object.fromEntries(stages.map(s => [s, scored(cohort, s, reliability, weighting)]));
     const differences = {};
     for (let i = 0; i < stages.length; i++)
         for (let j = i + 1; j < stages.length; j++) {
@@ -92,14 +137,14 @@ function paired(rows, stages, reliability = true) {
         cohortHash: sha(cohort.map(r => r.id).sort()), metrics, differences };
 }
 function compare(rows, stages) {
-    const report = paired(rows, stages);
+    const report = paired(rows, stages, true, true);
     for (const [name, get] of Object.entries({ byMarket: r => r.market, byConfidence: r => r.confidence ?? 'MISSING', byAdmission: r => r.admission,
         byProbability: r => validProbability(r.probabilities.contextual) ? Math.min(9, Math.floor(r.probabilities.contextual * 10)) / 10 : 'MISSING_CONTEXTUAL',
         byModel: r => canonical({ version: r.model.version, codeHash: r.model.codeHash, configHash: r.model.configHash }), byQuoteProvenance: r => r.quoteProvenance,
         byInputProvenance: r => r.inputProvenance, byDecisionPath: r => r.decisionPath ?? 'MISSING',
         byQuoteAdmission: r => r.quoteAdmission })) {
         const reliability = ['byMarket', 'byConfidence'].includes(name);
-        report[name] = Object.fromEntries(Object.entries(groupBy(rows, get)).map(([key, group]) => [key, paired(group, stages, reliability)]));
+        report[name] = Object.fromEntries(Object.entries(groupBy(rows, get)).map(([key, group]) => [key, paired(group, stages, reliability, true)]));
     }
     return report;
 }
@@ -123,7 +168,8 @@ function processes(rows, detailed = true) {
     return Object.fromEntries(Object.entries(groupBy(rows, r => `${r.boardKind}|${r.stagePath}`)).map(([key, group]) => [key, processReport(group, detailed)]));
 }
 function primarySheets(rows) {
-    const offers = groupBy(rows, r => r.offerKey);
+    const offers = groupBy(rows, r => canonical([r.offerKey, r.stagePath, r.decisionPath, r.status, r.confidence,
+        r.quoteAdmission, r.probabilities]));
     const selected = [];
     let aggregateDuplicates = 0;
     let retryDuplicates = 0;
@@ -330,9 +376,11 @@ function evaluateBundle(bundle, inputOptions) {
                 for (const s of STAGES)
                     if (probabilities[s] === null)
                         coverage.missingStages[s] = (coverage.missingStages[s] || 0) + 1;
+                const selectionKey = semanticSelectionKey(q);
                 const offerKey = canonical([packet.matchId, time(packet.kickoffAt), m.version, m.codeHash, m.configHash,
-                    q.source, q.bookmaker, q.market, q.side, q.line ?? null, q.team ?? null, q.odds, q.updatedAt ?? q.capturedAt]);
+                    q.source, q.bookmaker, selectionKey, q.odds, time(q.updatedAt ?? q.capturedAt)]);
                 const row = { id, offerKey, matchId: packet.matchId, kickoffAt: packet.kickoffAt, forecastAt: board.inferredAt, availableAt: result.availableAt, market: r.market, selection: r.selection,
+                    selectionKey, bookmaker: q.bookmaker,
                     confidence: r.confidence ?? null, admission, status: r.status, model: { version: m.version, codeHash: m.codeHash, configHash: m.configHash, stateHash: m.stateHash },
                     boardKind: board.kind, stagePath: r.stagePath, decisionPath: r.decisionPath ?? null, inputProvenance: verified ? 'verified' : 'technical_only', quoteProvenance: quoteVerified ? 'provider_update_verified' : 'update_time_missing', probabilities,
                     quoteAdmission: r.quoteReasonAtInference === null ? 'fresh_at_inference' : typeof r.quoteReasonAtInference === 'string' ? `rejected:${r.quoteReasonAtInference}` : 'unknown',
@@ -360,7 +408,8 @@ function evaluateBundle(bundle, inputOptions) {
         primary: { rows: primary.rows.length, distinctMatches: new Set(primary.rows.map(r => r.matchId)).size,
             includedIds: primary.rows.map(row => row.id),
             aggregateDuplicates: primary.aggregateDuplicates, retryDuplicates: primary.retryDuplicates,
-            definition: 'Prefer the real bookmaker sheet over aggregate copies of the same provider offer and complete model identity. Within each stage path keep earliest inference of the same unchanged offer across retries. Never combine calibration processes.',
+            definition: 'Prefer the real bookmaker sheet for equivalent provider evidence and keep the earliest equivalent inference across retries. Distinct observed stages and admission remain available.',
+            weighting: 'Within each paired cohort and process, give one unit to each match. Split it equally among semantic selections, then among distinct bookmakers, then among distinct observations for each bookmaker.',
             processes: processes(primary.rows) },
         processes: processes(rows, false),
         byStagePath: Object.fromEntries(Object.entries(groupBy(rows, r => r.stagePath)).map(([key, group]) => [key, { rows: group.length, processKeys: Object.keys(groupBy(group, r => `${r.boardKind}|${r.stagePath}`)) }])),
@@ -372,7 +421,7 @@ function evaluateBundle(bundle, inputOptions) {
         limitations: ['Offline frozen-stage diagnostics; no refit, no tuning, no policy promotion or profitability claim.',
             'contextual is post-context raw output, not an exposed pre-context ensemble; no missing stage is imputed.',
             'Every comparison is paired on exactly the same examples. Common-five-stage conditions on stage availability and may select survivors.',
-            'Probability strata use the same contextual decile for every compared stage. Rows within a match/board/bookmaker are correlated; counts are not independent trials.',
+            'Probability strata use the same contextual decile for every compared stage. Offer counts describe coverage; primary scores balance the contribution of every match across the selections and bookmakers in the same cohort.',
             'v1 has no independently attested input availability: all its rows are technical_only, even if a JSON export claims verified. Strict mode always excludes v1 packets; pins and a declared inputAvailableThrough do not constitute evidence.',
             'Stage metrics use every available probability even if no other stage exists. Pairwise/common-stage metrics restrict to the same examples within each board kind and stage path; prefilter and emitted calibration are never combined.',
             'Primary sheet rows deduplicate aggregate copies and unchanged-offer retries. Full process diagnostics retain all genuine observations; neither view represents independent trials.',
