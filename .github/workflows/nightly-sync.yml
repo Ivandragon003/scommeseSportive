@@ -87,6 +87,7 @@ jobs:
       NIGHTLY_SOURCE_MAPPING_JSON: ${{ vars.NIGHTLY_SOURCE_MAPPING_JSON || '' }}
       MODEL_A_PROSPECTIVE_ENABLED: 'false'
       MODEL_A_PROSPECTIVE_COLLECTION_ENABLED: 'false'
+      MODEL_A_HOME_ADVANTAGE_FIX_ENABLED: ${{ vars.MODEL_A_HOME_ADVANTAGE_FIX_ENABLED || 'false' }}
       MODEL_A_NIGHTLY_STAGE_CAPTURE_ENABLED: ${{ vars.MODEL_A_NIGHTLY_STAGE_CAPTURE_ENABLED || 'false' }}
       PLAYER_AVAILABILITY_ENABLED: 'false'
       PLAYER_DATA_ENABLED: 'false'
@@ -152,9 +153,22 @@ jobs:
         working-directory: backend
         run: npm run build
 
+      - name: Build corrected Model A alongside the incumbent
+        id: model_a_build
+        if: steps.nightly_guard.outputs.run == 'true' && env.MODEL_A_HOME_ADVANTAGE_FIX_ENABLED == 'true'
+        continue-on-error: true
+        working-directory: backend
+        run: npm run build:model-a
+
+      - name: Report Model A build fallback
+        if: steps.model_a_build.outcome == 'failure'
+        run: echo "::warning::Corrected Model A build failed. This Nightly run will use the incumbent runtime."
+
       - name: Run nightly sync
         if: steps.nightly_guard.outputs.run == 'true'
         env:
+          # A failed or skipped build cannot select a stale overlay. The runtime verifies both calibration profiles after import.
+          MODEL_A_HOME_ADVANTAGE_FIX_ENABLED: ${{ steps.model_a_build.outcome == 'success' && 'true' || 'false' }}
           NIGHTLY_GUARD_PASSED: 'true'
           NIGHTLY_GUARD_DAY: ${{ steps.nightly_guard.outputs.day }}
           RESEARCH_NIGHTLY_WINDOW_HOURS: ${{ steps.nightly_guard.outputs.early_manual == 'true' && '24' || vars.RESEARCH_NIGHTLY_WINDOW_HOURS || '' }}

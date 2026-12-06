@@ -12,6 +12,8 @@ __pycache__/
 artifacts/
 backend/artifacts/
 backend/dist/
+backend/dist-model-a/
+backend/.model-a-build-*/
 frontend/build/
 .cache/
 .parcel-cache/

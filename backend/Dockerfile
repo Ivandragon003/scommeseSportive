@@ -13,6 +13,10 @@ COPY src ./src
 COPY current-models ./current-models
 COPY scripts/clean-build.js ./scripts/clean-build.js
 RUN npm run build
+COPY model-a-runtime ./model-a-runtime
+COPY scripts/build-model-a-runtime.js ./scripts/build-model-a-runtime.js
+COPY scripts/calibration-preflight.js ./scripts/calibration-preflight.js
+RUN npm run build:model-a
 
 # Optional local verification image. Python/CatBoost is a training/parity tool;
 # production inference reads the numeric JSON trees directly in Node.
@@ -37,6 +41,7 @@ RUN npm ci --omit=dev && npm cache clean --force
 ENV NODE_ENV=production
 
 COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/dist-model-a ./dist-model-a
 COPY --from=builder /app/current-models ./current-models
 COPY migrations ./migrations
 COPY scripts ./scripts
@@ -50,4 +55,4 @@ EXPOSE 3001
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3001)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
-CMD ["node", "dist/index.js"]
+CMD ["node", "scripts/start-backend.js"]

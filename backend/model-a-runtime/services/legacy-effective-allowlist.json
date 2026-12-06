@@ -1,0 +1,121 @@
+{
+  "schema": "model-a-effective-legacy-allowlist-v1",
+  "scope": "A_only_explicit_factory",
+  "targetSha256": "a61549b00cf8498a33bb0b9a22bf8c36216abccf7fd89fda524a717f0f36ee1c",
+  "productionApplied": false,
+  "policy": "Preserve the exact already-effective value. Do not infer raw HA or original producer scale.",
+  "originalProducerScale": null,
+  "evidence": {
+    "producerRevision": "4cc7089610d10b8b6e7964b66e5deeb3f2519893",
+    "schedulerReceiptId": 798,
+    "files": {
+      "artifacts/nightly-alternative-readiness/runtime-state/latest-model-params-private.json": "ab9df7230a096ee3d7323193d4f0dcc3e31811d6f144da17d3e25994a9dc14ad",
+      "artifacts/a-followup/provenance/parameter-provenance.json": "43547dd59bce5294832307fd06c0d38785d01cb2065bb91c0eb54dd596fda36c",
+      "artifacts/a-followup/provenance/github-fit-chain.json": "2239f6dec8bc78a9ca6555bb902e1290190504546e8cc795ccb7cf83994be7ce",
+      "artifacts/a-followup/identity/binding.json": "e86b41c57953cb793d72bbb347bc3371ecb8c30ba584fa4448ddd768471ceb2b"
+    },
+    "historicalScaleCaveat": "Default 0.5 is not a producer runtime environment receipt; no raw coefficient is reconstructed."
+  },
+  "entries": [
+    {
+      "id": 348,
+      "competition": "Serie A",
+      "season": "all",
+      "fittedAt": "2026-11-01 09:11:11",
+      "exactBlobSha256": "46c51402b42e353fc3b7ba08c80397ba1e97579fc0c8175d82313c024a16c017",
+      "persistedEffectiveHomeAdvantage": 0.05305536733506749,
+      "attestation": {
+        "schema": "model-a-legacy-home-advantage-attestation-v1",
+        "parametersSha256": "80166032d302e8b6a50cfa6317622f33a961b80837b58e99c849f434bff7afcd",
+        "recordIdentitySha256": "081eb88382d0f0d71de20d8e3762bb056b86ee1ef3e54647f6cc37d62002024d",
+        "homeAdvantageEncoding": "effective",
+        "scaleApplied": null,
+        "effectiveValuePolicy": "preserve-attested-value",
+        "evidence": {
+          "producerId": "verified-historical-fit-writer-4cc7089610-scheduler-798",
+          "sha256": "2239f6dec8bc78a9ca6555bb902e1290190504546e8cc795ccb7cf83994be7ce"
+        }
+      }
+    },
+    {
+      "id": 349,
+      "competition": "Premier League",
+      "season": "all",
+      "fittedAt": "2026-11-01 09:11:12",
+      "exactBlobSha256": "fdeb82f6ca375d1bd6c6cbab18ffe855600ae8454bba71ca33f535bf4e2ca74f",
+      "persistedEffectiveHomeAdvantage": 0.07046698972096609,
+      "attestation": {
+        "schema": "model-a-legacy-home-advantage-attestation-v1",
+        "parametersSha256": "792cac6a6dfd4b42db829c79d396f34631bc987e22c5a46b102cf93b86b219bd",
+        "recordIdentitySha256": "7d4ee7e8b3c5b9e9f04196e7d9fda11325803fe2dfe774890279a971fac8c36c",
+        "homeAdvantageEncoding": "effective",
+        "scaleApplied": null,
+        "effectiveValuePolicy": "preserve-attested-value",
+        "evidence": {
+          "producerId": "verified-historical-fit-writer-4cc7089610-scheduler-798",
+          "sha256": "2239f6dec8bc78a9ca6555bb902e1290190504546e8cc795ccb7cf83994be7ce"
+        }
+      }
+    },
+    {
+      "id": 350,
+      "competition": "La Liga",
+      "season": "all",
+      "fittedAt": "2026-11-01 09:11:13",
+      "exactBlobSha256": "bf1410e88d99e19fd67f2f6707a931ac5549fa34e24e82c79e336685c1a052a5",
+      "persistedEffectiveHomeAdvantage": 0.11424506869173848,
+      "attestation": {
+        "schema": "model-a-legacy-home-advantage-attestation-v1",
+        "parametersSha256": "9d0a4e6d7d688925b3713a51810700ecb2fada51a892e4993d09ba08dc1a8ec5",
+        "recordIdentitySha256": "818de9492d562cdb8108715e4d039b8a1186fc18cad9260dbbcbc2d414f89674",
+        "homeAdvantageEncoding": "effective",
+        "scaleApplied": null,
+        "effectiveValuePolicy": "preserve-attested-value",
+        "evidence": {
+          "producerId": "verified-historical-fit-writer-4cc7089610-scheduler-798",
+          "sha256": "2239f6dec8bc78a9ca6555bb902e1290190504546e8cc795ccb7cf83994be7ce"
+        }
+      }
+    },
+    {
+      "id": 351,
+      "competition": "Bundesliga",
+      "season": "all",
+      "fittedAt": "2026-11-01 09:11:13",
+      "exactBlobSha256": "5cd91cf2d1d15dfece607e1d00dad2edd0d160eb5d2999684e98dfd4646a3be6",
+      "persistedEffectiveHomeAdvantage": 0.12947595730292277,
+      "attestation": {
+        "schema": "model-a-legacy-home-advantage-attestation-v1",
+        "parametersSha256": "c044b99e86d8e960f562739bc29ab63179c5b5fd0edbbd493ba09b5948cf5959",
+        "recordIdentitySha256": "d5232397f8ce5d508ab1577a8c35a79b3114a607bc22f166210af60d6a1b32e3",
+        "homeAdvantageEncoding": "effective",
+        "scaleApplied": null,
+        "effectiveValuePolicy": "preserve-attested-value",
+        "evidence": {
+          "producerId": "verified-historical-fit-writer-4cc7089610-scheduler-798",
+          "sha256": "2239f6dec8bc78a9ca6555bb902e1290190504546e8cc795ccb7cf83994be7ce"
+        }
+      }
+    },
+    {
+      "id": 352,
+      "competition": "Ligue 1",
+      "season": "all",
+      "fittedAt": "2026-11-01 09:11:13",
+      "exactBlobSha256": "55fb86ba9eac728965aa60940a20366a4063b4fe01350597a90110022c62675c",
+      "persistedEffectiveHomeAdvantage": 0.11404560703876138,
+      "attestation": {
+        "schema": "model-a-legacy-home-advantage-attestation-v1",
+        "parametersSha256": "88ed993083b12b04b03a82ab47330ad338b42d4cf6f5bd3135a17597cf7e6001",
+        "recordIdentitySha256": "5139bea3c1a7ec098491a1f2b430eb87acedb3b19c447dde18fc129756c0fd97",
+        "homeAdvantageEncoding": "effective",
+        "scaleApplied": null,
+        "effectiveValuePolicy": "preserve-attested-value",
+        "evidence": {
+          "producerId": "verified-historical-fit-writer-4cc7089610-scheduler-798",
+          "sha256": "2239f6dec8bc78a9ca6555bb902e1290190504546e8cc795ccb7cf83994be7ce"
+        }
+      }
+    }
+  ]
+}

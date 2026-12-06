@@ -1,0 +1,327 @@
+--- a/services/PredictionService.ts
++++ b/services/PredictionService.ts
+@@ -1,3 +1,4 @@
++import { encodeFit, readHomeAdvantage, type ModelAParameterUse } from './ModelAHomeAdvantage';
+ import { DixonColesModel, MatchData, FullMatchProbabilities, SupplementaryData } from '../models/core/DixonColesModel';
+ import { PoissonXgModel, PoissonXgParams } from '../models/core/PoissonXgModel';
+ import { prepareSharedForecast, finishSharedForecast } from './SharedForecastCalculator';
+@@ -421,6 +422,7 @@
+ }
+ 
+ export interface PredictionExecutionOptions {
++  captureCorrectedSporting?: boolean;
+   /** Read-only display of the same upstream sporting probabilities, without market analysis. */
+   sportingViewOnly?: boolean;
+   /** Skip only the optional prospective recorder, without changing inference. */
+@@ -618,6 +620,7 @@
+ }
+ 
+ export interface PredictionResponse {
++  correctedSporting?: Record<string, any>;
+   canonicalRecommendation?: CanonicalRecommendationPacket<BetOpportunity | BestValueOpportunityExplanation>;
+   algorithmVersion: string;
+   rankingVersion: string;
+@@ -847,6 +850,7 @@
+ }
+ 
+ export class PredictionService {
++  private readonly modelAParameterUses = new WeakMap<DixonColesModel, ModelAParameterUse>();
+   private allowCalibrationRebuild: boolean;
+   private models: Map<string, DixonColesModel> = new Map();
+   private modelLoads: Map<string, Promise<DixonColesModel>> = new Map();
+@@ -884,7 +888,7 @@
+ 
+   constructor(db: DatabaseService, understat: Pick<UnderstatScraper, 'getMatchDetails'> = new UnderstatScraper(), options: { allowCalibrationRebuild?: boolean } = {}) {
+     this.db = db;
+-    this.allowCalibrationRebuild = options.allowCalibrationRebuild !== false;
++    this.allowCalibrationRebuild = options.allowCalibrationRebuild === true;
+     startModelAProspectiveRecovery(db);
+     this.engine = new ValueBettingEngine();
+     this.backtester = new BacktestingEngine();
+@@ -1300,6 +1304,10 @@
+     competitions: string[],
+     options: { recentReplayLimit?: number } = {},
+   ): Promise<Array<{ competition: string; observations: number; replayProfiles?: number }>> {
++    // A manually requested warmup has its own instance. Ordinary inference must only consume compatible profiles.
++    if (!this.allowCalibrationRebuild) {
++      return new PredictionService(this.db, this.understat, { allowCalibrationRebuild: true }).warmCalibrationProfiles(competitions, options);
++    }
+     const limit = options.recentReplayLimit ?? 0;
+     if (!Number.isInteger(limit) || limit < 0 || limit > 20) throw new Error('recentReplayLimit must be an integer from 0 to 20');
+     const profiles: Array<{ competition: string; observations: number; replayProfiles?: number }> = [];
+@@ -2072,7 +2080,13 @@
+       const saved = await this.db.getLatestModelParams(competition);
+       if (saved) {
+         const model = new DixonColesModel();
+-        model.setParams(this.sanitizeModelParams(saved.params));
++        const sanitized = this.sanitizeModelParams(saved.params);
++        const use = readHomeAdvantage(saved, predictionConfig.model.homeAdvantageScale);
++        if (use) {
++          sanitized.homeAdvantage = use.effectiveLoaded;
++          this.modelAParameterUses.set(model, use);
++        }
++        model.setParams(sanitized);
+         this.models.set(competition, model);
+         this.poissonModels.set(competition, this.buildPoissonModel(saved.params));
+         if (modelAProspectiveEnabled()) {
+@@ -2172,7 +2186,8 @@
+     // (persistenza condivisa, logica separata — vedi PoissonXgModel/ProbabilityEnsembleService).
+     const poissonModel = new PoissonXgModel();
+     const poissonParams = poissonModel.fit(matches);
+-    const params: any = { ...scaledParams, poissonXg: poissonParams };
++    const params = encodeFit({ ...scaledParams, poissonXg: poissonParams }, fittedParams.homeAdvantage, predictionConfig.model.homeAdvantageScale);
++    this.modelAParameterUses.set(model, readHomeAdvantage({ params }, predictionConfig.model.homeAdvantageScale)!);
+     const prospectiveFitSource = modelAProspectiveEnabled()
+       ? modelAParameterSourceMetadata('in_memory_fit', { params }, new Date().toISOString(), prospectiveTrainingInputs) : null;
+ 
+@@ -2529,6 +2544,13 @@
+     if (probs.corners) probs.corners.overUnder = {};
+     probs.flatProbabilities = this.dropUnavailableUnderstatMarkets(probs.flatProbabilities);
+ 
++    const parameterUse = options.captureCorrectedSporting === true && !options.sportingViewOnly
++      ? this.modelAParameterUses.get(model) : undefined;
++    const nativeSporting = parameterUse && request.matchId ? {
++      schema: 'a-observed-corrected-sporting-v1', matchId: request.matchId, forecastAt: asOf,
++      rawProbabilities: { ...probs.flatProbabilities }, shotMeans: { home: probs.shotsHome.expected, away: probs.shotsAway.expected },
++      parameterUse: { ...parameterUse },
++    } : undefined;
+     // The charts already use these sporting forecasts; calibration below is for market analysis.
+     if (options.sportingViewOnly) {
+       return {
+@@ -2834,6 +2856,7 @@
+     }
+ 
+     return {
++      ...(nativeSporting ? { correctedSporting: { ...nativeSporting, model: { ...canonicalRecommendation.model }, calibrationProfile } } : {}),
+       canonicalRecommendation,
+       algorithmVersion: ALGORITHM_VERSION,
+       rankingVersion: RANKING_VERSION,
+--- a/research/NightlyAStageCapture.ts
++++ b/research/NightlyAStageCapture.ts
+@@ -130,6 +130,7 @@
+     };
+   });
+   return { boardId, kind: pass.kind, asOf: pass.asOf, inferredAt: pass.inferredAt, model: packet.model,
++    ...(pass.kind === 'aggregate' && pass.result.correctedSporting ? { correctedSporting: pass.result.correctedSporting } : {}),
+     prefilterBoardObserved: pass.candidateBoard !== undefined, quotesSupplied: quotes.length, rows,
+     inputPriceCount: Object.keys(pass.sharedOdds.odds).length, unmatchedQuoteCount: pass.quotes.length - quotes.length };
+ }
+--- a/index.ts
++++ b/index.ts
+@@ -2,7 +2,7 @@
+ import express from 'express';
+ import { randomBytes } from 'node:crypto';
+ import { v4 as uuidv4 } from 'uuid';
+-import createApiRouter from './api/routes';
++const createApiRouter: typeof import('./api/routes').default = require('../dist/api/routes').default;
+ import { lineupSyncDiagnostics } from './services/LineupSyncDiagnostics';
+ import { createWebDatabase } from './db/WebDatabaseStartup';
+ import {
+--- a/research/ChallengerPreviewService.ts
++++ b/research/ChallengerPreviewService.ts
+@@ -79,7 +79,7 @@
+     this.appOdds = options.appOdds ?? new AppPredictionOddsService(db, { clock: this.clock,
+       provider: new OddsApiProvider(getConfiguredOddsApiKey('default'), { store: db.oddsRequests,
+         operation: 'challenger_preview', priority: 'informational', allowNetwork: false, cacheMaxAgeMs: QUOTE_MAX_AGE_MS }) });
+-    this.predictionService = options.predictionService ?? new PredictionService(db, undefined, { allowCalibrationRebuild: false });
++    this.predictionService = options.predictionService ?? new (require('../../dist/services/PredictionService').PredictionService)(db, undefined, { allowCalibrationRebuild: false });
+     this.runtimeFactory = options.runtimeFactory ?? ((database, runtimeOptions) => new ResearchRuntime(database, runtimeOptions));
+   }
+ 
+--- a/research/ResearchRecommendationRuntime.ts
++++ b/research/ResearchRecommendationRuntime.ts
+@@ -43,6 +43,9 @@
+   private readonly clock: () => Date;
+   private readonly researchRuntime: ResearchPreparation;
+   private readonly predictionService: AppPrediction;
++  private legacyPredictor?: NightlyAppPredictionService;
++  private readonly createLegacySpecialist: () => NightlyAppPredictionService;
++  private get legacySpecialist() { return this.legacyPredictor ??= this.createLegacySpecialist(); }
+   private readonly appOdds: AppOddsFeed;
+   private readonly fixtureAdmission?: FixtureAdmissionCheck;
+   private deploymentC: ChallengerExecutionState;
+@@ -73,6 +76,8 @@
+     this.fixtureAdmission = options.fixtureAdmission;
+     this.predictionService = options.predictionService ?? new NightlyAppPredictionService(db, undefined,
+       { allowCalibrationRebuild: options.requireExistingCalibration !== true });
++    const LegacyNightly: typeof NightlyAppPredictionService = require('../../dist/research/NightlyAppPredictionService').NightlyAppPredictionService;
++    this.createLegacySpecialist = () => new LegacyNightly(db, undefined, { allowCalibrationRebuild: options.requireExistingCalibration !== true });
+     this.appOdds = options.appOdds ?? new AppPredictionOddsService(db, { clock: this.clock });
+   }
+   beginCohort(runId: string, deploymentC?: ChallengerExecutionState): void {
+@@ -172,64 +177,75 @@
+         odds: Object.fromEntries(Object.entries(sharedOdds.odds).filter(([selection]) => selections.has(selection))),
+         bookmakerBySelection: Object.fromEntries(Object.entries(sharedOdds.bookmakerBySelection).filter(([selection]) => selections.has(selection))) };
+     }
+-    let packetA: CanonicalRecommendationPacket | null = null;
+-    if (!appFailure && !usableAppQuotes.length) appFailure = 'real_fresh_quotes_unavailable';
+-    if (!appFailure) {
+-      try {
+-        const prediction = await predictA('aggregate', usableAppQuotes, sharedOdds,
+-          { homeTeamId: row.home_team_id, awayTeamId: row.away_team_id,
+-          matchId: job.matchId, competition: row.competition, season: row.season },
+-        { asOf: observedAt, recordAudit: false, sharedOdds, prospectiveOrigin: 'shared_ac',
+-          ...(this.paperMode ? { suppressProspective: true } : {}) });
+-        packetA = prediction.canonicalRecommendation;
+-      } catch (error) { appFailure = error && typeof error === 'object' && 'code' in error
+-        && error.code === 'CALIBRATION_PROFILE_UNAVAILABLE' ? 'a_calibration_profile_unavailable' : 'app_prediction_unavailable'; }
+-    }
+-    const decisions: RecommendationDecision[] = [];
++    const legacyScope: RecommendationTuningScope = new Map();
++    const predictLegacy = (...args: Parameters<AppPrediction['predict']>) => this.legacySpecialist.predictWithTuningScope!(legacyScope, ...args);
++    const aggregate = async (legacy: boolean, initialFailure: string | null) => {
++      let appFailure = initialFailure;
++      let packetA: CanonicalRecommendationPacket | null = null;
++      if (!appFailure && !usableAppQuotes.length) appFailure = 'real_fresh_quotes_unavailable';
++      if (!appFailure) {
++        try {
++          const aggregatePredict: AppPrediction['predict'] = legacy ? predictLegacy : (...args) => predictA('aggregate', usableAppQuotes, sharedOdds, ...args);
++          const prediction = await aggregatePredict(
++            { homeTeamId: row.home_team_id, awayTeamId: row.away_team_id,
++            matchId: job.matchId, competition: row.competition, season: row.season },
++          { asOf: observedAt, recordAudit: false, sharedOdds, prospectiveOrigin: 'shared_ac',
++            ...(!legacy && stageCapture ? { captureCorrectedSporting: true } : {}), ...(this.paperMode || legacy ? { suppressProspective: true } : {}) });
++          packetA = prediction.canonicalRecommendation;
++        } catch (error) { appFailure = error && typeof error === 'object' && 'code' in error
++          && error.code === 'CALIBRATION_PROFILE_UNAVAILABLE' ? 'a_calibration_profile_unavailable' : 'app_prediction_unavailable'; }
++      }
++      const decisions: RecommendationDecision[] = [];
++      const selectedA = packetA?.selected;
++      const modelA = packetA?.model;
++      if (!appFailure && (!packetA || packetA.policyVersion !== CANONICAL_RECOMMENDATION_POLICY
++        || packetA.asOf !== observedAt || modelA?.source !== 'PredictionService' || !/^APP-A-[a-f0-9]+$/.test(modelA.version)
++        || ![modelA.codeHash, modelA.configHash, modelA.stateHash].every(hashValid))) appFailure = 'invalid_app_recommendation_packet';
++      const rawAppProbabilities = packetA?.probabilities?.raw ?? {};
++      const decisionAppProbabilities = packetA?.probabilities?.decision ?? {};
++      const appChecks = {
++        inference: !!packetA,
++        policy: packetA?.policyVersion === CANONICAL_RECOMMENDATION_POLICY,
++        source: modelA?.source === 'PredictionService',
++        modelIdentity: !!modelA && /^APP-A-[a-f0-9]+$/.test(modelA.version)
++          && [modelA.codeHash, modelA.configHash, modelA.stateHash].every(hashValid),
++        forecastTime: packetA?.asOf === observedAt && Date.parse(observedAt) < Date.parse(job.kickoffAt),
++        sharedSnapshot: packetA?.odds?.source === 'odds_api' && packetA.odds.capturedAt === sharedOdds.capturedAt
++          && Object.entries(sharedOdds.bookmakerBySelection).every(([selection, bookmaker]) => packetA.odds.bookmakerBySelection?.[selection] === bookmaker),
++        finiteProbabilities: !!packetA && Object.keys(rawAppProbabilities).length > 0
++          && [...Object.values(rawAppProbabilities), ...Object.values(decisionAppProbabilities)]
++            .every((value) => Number.isFinite(value) && value >= 0 && value <= 1),
++        selectionProbability: !selectedA || finiteProbability(Number(selectedA.ourProbability) / 100),
++        selectionProvenance: !selectedA || usableAppQuotes.some((quote) => quote.selection === selectedA.selection
++          && quote.odds === Number(selectedA.bookmakerOdds) && packetA?.odds?.bookmakerBySelection?.[quote.selection] === quote.bookmaker),
++      };
++      if (!appFailure && !Object.values(appChecks).every(Boolean)) appFailure = 'invalid_app_recommendation_packet';
++      if (!appFailure && selectedA) {
++        const quote = usableAppQuotes.find((value) => value.selection === selectedA.selection
++          && value.odds === Number(selectedA.bookmakerOdds) && packetA?.odds?.bookmakerBySelection?.[value.selection] === value.bookmaker);
++        const probability = Number(selectedA.ourProbability) / 100;
++        if (!quote || packetA?.odds?.source !== 'odds_api') appFailure = 'app_recommendation_quote_mismatch';
++        else if (!finiteProbability(probability) || !Number.isFinite(Number(selectedA.expectedValue)) || Number(selectedA.expectedValue) <= 0
++          || (!this.paperMode && (!Number.isFinite(Number(selectedA.suggestedStakePercent)) || Number(selectedA.suggestedStakePercent) <= 0))) appFailure = 'invalid_app_recommendation_value';
++        else {
++          const configuration = { version: 'app-probability-configuration-v1', family: 'A', source: modelA!.source,
++            modelVersion: modelA!.version, codeHash: modelA!.codeHash, configHash: modelA!.configHash };
++          decisions.push({ family: 'A', modelVersion: modelA!.version, originDecisionId: job.originDecisionIds.A,
++            action: 'BET', market: quote.market, selection: quote.selection, quote, probability,
++            ev: Number(selectedA.expectedValue) / 100, suggestedStakePercent: Number(selectedA.suggestedStakePercent),
++            confidence: selectedA.confidence, recommended: true, validated: true,
++            probabilityConfiguration: configuration, probabilityConfigurationHash: researchHash(configuration) });
++        }
++      }
++      return { packetA, modelA, appChecks, appFailure, decisions };
++    };
++    const initialFailure = appFailure;
++    const active = await aggregate(false, initialFailure);
++    const { packetA, modelA, appChecks, decisions } = active;
++    appFailure = active.appFailure;
+     const abstain = (family: 'A' | 'C', modelVersion: string, reason: string): RecommendationDecision => ({
+       family, modelVersion, originDecisionId: job.originDecisionIds[family], action: 'ABSTAIN', reason, recommended: false, validated: false,
+     });
+-    const selectedA = packetA?.selected;
+-    const modelA = packetA?.model;
+-    if (!appFailure && (!packetA || packetA.policyVersion !== CANONICAL_RECOMMENDATION_POLICY
+-      || packetA.asOf !== observedAt || modelA?.source !== 'PredictionService' || !/^APP-A-[a-f0-9]+$/.test(modelA.version)
+-      || ![modelA.codeHash, modelA.configHash, modelA.stateHash].every(hashValid))) appFailure = 'invalid_app_recommendation_packet';
+-    const rawAppProbabilities = packetA?.probabilities?.raw ?? {};
+-    const decisionAppProbabilities = packetA?.probabilities?.decision ?? {};
+-    const appChecks = {
+-      inference: !!packetA,
+-      policy: packetA?.policyVersion === CANONICAL_RECOMMENDATION_POLICY,
+-      source: modelA?.source === 'PredictionService',
+-      modelIdentity: !!modelA && /^APP-A-[a-f0-9]+$/.test(modelA.version)
+-        && [modelA.codeHash, modelA.configHash, modelA.stateHash].every(hashValid),
+-      forecastTime: packetA?.asOf === observedAt && Date.parse(observedAt) < Date.parse(job.kickoffAt),
+-      sharedSnapshot: packetA?.odds?.source === 'odds_api' && packetA.odds.capturedAt === sharedOdds.capturedAt
+-        && Object.entries(sharedOdds.bookmakerBySelection).every(([selection, bookmaker]) => packetA.odds.bookmakerBySelection?.[selection] === bookmaker),
+-      finiteProbabilities: !!packetA && Object.keys(rawAppProbabilities).length > 0
+-        && [...Object.values(rawAppProbabilities), ...Object.values(decisionAppProbabilities)]
+-          .every((value) => Number.isFinite(value) && value >= 0 && value <= 1),
+-      selectionProbability: !selectedA || finiteProbability(Number(selectedA.ourProbability) / 100),
+-      selectionProvenance: !selectedA || usableAppQuotes.some((quote) => quote.selection === selectedA.selection
+-        && quote.odds === Number(selectedA.bookmakerOdds) && packetA?.odds?.bookmakerBySelection?.[quote.selection] === quote.bookmaker),
+-    };
+-    if (!appFailure && !Object.values(appChecks).every(Boolean)) appFailure = 'invalid_app_recommendation_packet';
+-    if (!appFailure && selectedA) {
+-      const quote = usableAppQuotes.find((value) => value.selection === selectedA.selection
+-        && value.odds === Number(selectedA.bookmakerOdds) && packetA?.odds?.bookmakerBySelection?.[value.selection] === value.bookmaker);
+-      const probability = Number(selectedA.ourProbability) / 100;
+-      if (!quote || packetA?.odds?.source !== 'odds_api') appFailure = 'app_recommendation_quote_mismatch';
+-      else if (!finiteProbability(probability) || !Number.isFinite(Number(selectedA.expectedValue)) || Number(selectedA.expectedValue) <= 0
+-        || (!this.paperMode && (!Number.isFinite(Number(selectedA.suggestedStakePercent)) || Number(selectedA.suggestedStakePercent) <= 0))) appFailure = 'invalid_app_recommendation_value';
+-      else {
+-        const configuration = { version: 'app-probability-configuration-v1', family: 'A', source: modelA!.source,
+-          modelVersion: modelA!.version, codeHash: modelA!.codeHash, configHash: modelA!.configHash };
+-        decisions.push({ family: 'A', modelVersion: modelA!.version, originDecisionId: job.originDecisionIds.A,
+-          action: 'BET', market: quote.market, selection: quote.selection, quote, probability,
+-          ev: Number(selectedA.expectedValue) / 100, suggestedStakePercent: Number(selectedA.suggestedStakePercent),
+-          confidence: selectedA.confidence, recommended: true, validated: true,
+-          probabilityConfiguration: configuration, probabilityConfigurationHash: researchHash(configuration) });
+-      }
+-    }
+     if (!decisions.length) decisions.push(abstain('A', modelA?.version ?? 'APP-A-unavailable', appFailure ?? 'app_no_recommendation'));
+     const decisionC = prepared?.decisions.find((decision) => decision.family === 'C');
+     const qualityHash = decisionC?.dataQualityPolicyHash;
+@@ -246,13 +262,17 @@
+       const markets = teamMarketsC ? [] : await this.db.research.listMarkets({ family: 'C', modelVersion: decisionC.modelVersion });
+       const allowedMarkets = challengerAllowedMarkets(this.deploymentC.deployment, markets);
+       if (teamMarketsC) {
++        // OpportunityGuard uses only its own C model. All other C team policies keep their original specialist and cache.
++        const legacy = !opportunityGuardC ? await aggregate(true, initialFailure) : undefined;
++        const legacyPacket = legacy && !legacy.appFailure ? legacy.packetA : undefined;
++        const specialistModel = legacyPacket?.model;
+         const recommendations: ReturnType<typeof buildChallengerTeamRecommendation>[] = [];
+         for (const sheet of cSheets) {
+           const sheetC = sheet.quotes.filter(quote => !recommendationQuoteReason(quote, new Date(observedAt), 'C', CHALLENGER_TEAM_MARKET_POLICY)
+             && (!admission || admission.markets[admissionMarket(quote.market)].C.eligible));
+           if (!sheetC.length) continue;
+           let specialist: Parameters<typeof buildChallengerTeamRecommendation>[0]['specialist'];
+-          if (!opportunityGuardC && !appFailure && packetA && modelA && sheetC.some(quote => isChallengerStatMarket(quote.market))) {
++          if (specialistModel && sheetC.some(quote => isChallengerStatMarket(quote.market))) {
+             const eligible = sheet.quotes.filter(quote => !recommendationQuoteReason(quote, new Date(observedAt), 'A')
+               && (!admission || admission.markets[admissionMarket(quote.market)].A.eligible));
+             const keys = new Set(eligible.map(quote => quote.selection));
+@@ -260,13 +280,13 @@
+               odds: Object.fromEntries(Object.entries(sheet.sharedOdds.odds).filter(([key]) => keys.has(key))),
+               bookmakerBySelection: Object.fromEntries(Object.entries(sheet.sharedOdds.bookmakerBySelection).filter(([key]) => keys.has(key))) };
+             if (Object.keys(shared.odds).length) try {
+-              const prediction = await predict({ homeTeamId: row.home_team_id, awayTeamId: row.away_team_id,
++              const prediction = await predictLegacy({ homeTeamId: row.home_team_id, awayTeamId: row.away_team_id,
+                 matchId: job.matchId, competition: row.competition, season: row.season },
+               { asOf: observedAt, recordAudit: false, sharedOdds: shared, prospectiveOrigin: 'shared_ac', suppressProspective: true });
+               const candidate = prediction.canonicalRecommendation;
+               if (candidate?.policyVersion === CANONICAL_RECOMMENDATION_POLICY && candidate.asOf === observedAt
+-                && candidate.model?.source === 'PredictionService' && candidate.model.version === modelA.version
+-                && candidate.model.codeHash === modelA.codeHash && candidate.model.configHash === modelA.configHash
++                && candidate.model?.source === 'PredictionService' && candidate.model.version === specialistModel.version
++                && candidate.model.codeHash === specialistModel.codeHash && candidate.model.configHash === specialistModel.configHash
+                 && hashValid(candidate.model.stateHash) && candidate.odds?.source === 'odds_api'
+                 && candidate.odds.capturedAt === shared.capturedAt
+                 && Object.entries(shared.bookmakerBySelection).every(([key, bookmaker]) => candidate.odds.bookmakerBySelection?.[key] === bookmaker)) {
+@@ -281,7 +301,7 @@
+           observedAt, competition: row.competition, expectedIdentity: this.deploymentC.deployment, allowedMarkets }));
+         const opportunities = recommendations.flatMap(recommendation => recommendation.opportunities);
+         const selected = selectChallengerTeamRecommendation(decisionC, opportunities, this.deploymentC.deployment);
+-        const probabilityConfiguration = buildChallengerTeamConfiguration(decisionC, !appFailure ? packetA ?? undefined : undefined);
++        const probabilityConfiguration = buildChallengerTeamConfiguration(decisionC, legacyPacket);
+         packetC = { ...selected, opportunities, exclusions: Object.assign({}, ...recommendations.map(value => value.exclusions)),
+           marketPolicyVersion: CHALLENGER_TEAM_MARKET_POLICY, probabilityConfiguration,
+           probabilityConfigurationHash: researchHash(probabilityConfiguration) };

@@ -498,7 +498,7 @@ test('incompatible or unclean quality-tagged C fails closed while A retains its 
   }
 });
 
-function parityFixture(paperMode = false, executionOptions = {}) {
+function parityFixture(paperMode = false, executionOptions = {}, Runtime = ResearchRecommendationRuntime) {
   const { CURRENT_CHALLENGER_RELEASE } = require('../dist/research/CurrentChallengerRelease');
   const { buildJointHeadProbabilityConfiguration } = require('../dist/research/JointHeadConfiguration');
   const artifact = require('../current-models/challenger.json');
@@ -521,11 +521,46 @@ function parityFixture(paperMode = false, executionOptions = {}) {
   f.setTime(at);
   const deploymentC = { source: 'fallback', revision: 'current-release-fixture', deployment: { ...CURRENT_CHALLENGER_RELEASE,
     probabilityConfigurationHash: configuration.hash } };
-  f.runtime = new ResearchRecommendationRuntime(f.db, { clock: f.clock, researchRuntime: f.researchRuntime,
+  f.runtime = new Runtime(f.db, { clock: f.clock, researchRuntime: f.researchRuntime,
     predictionService: f.predictionService, appOdds: f.appOdds, deploymentC, paperMode, ...executionOptions });
   f.goalCase = row;
   return f;
 }
+
+test('corrected A leaves the production C opportunity-guard packet, decisions, prices and configuration identical', async () => {
+  const { ResearchRecommendationRuntime: CorrectedRuntime } = require('../dist-model-a/research/ResearchRecommendationRuntime');
+  const legacy = parityFixture(false, { dynamicMode: true });
+  const corrected = parityFixture(false, { dynamicMode: true }, CorrectedRuntime);
+  corrected.packet.model = { ...corrected.packet.model, codeHash: 'f'.repeat(64), version: 'APP-A-abcdef' };
+  const before = await legacy.runtime.prepare(legacy.job), after = await corrected.runtime.prepare(corrected.job);
+  assert.notDeepEqual(before.inputSnapshot.forecasts.A.model, after.inputSnapshot.forecasts.A.model);
+  assert.deepEqual(after.inputSnapshot.forecasts.C, before.inputSnapshot.forecasts.C);
+  assert.deepEqual(after.decisions[1], before.decisions[1]);
+  assert.deepEqual(after.inputSnapshot.quoteSnapshots.C, before.inputSnapshot.quoteSnapshots.C);
+  assert.equal(corrected.calls.predict.length, legacy.calls.predict.length);
+});
+
+test('legacy C specialist remains bound to its own model while corrected A fails independently', async t => {
+  const { ResearchRecommendationRuntime: CorrectedRuntime } = require('../dist-model-a/research/ResearchRecommendationRuntime');
+  const { NightlyAppPredictionService: LegacySpecialist } = require('../dist/research/NightlyAppPredictionService');
+  const coverage = require('../dist/research/ChallengerMarketCoverage');
+  t.mock.method(coverage, 'usesChallengerTeamMarkets', () => true);
+  const cards = ['over', 'under'].map(side => quote(`cards_total_${side}_4.5`, side, 2, { market: 'cards_total', line: 4.5 }));
+  const f = fixture({ appQuotes: [...quotes(), ...cards] });
+  const deploymentC = f.runtime.deploymentC;
+  const expected = await f.runtime.prepare(f.job);
+  f.setTime(at);
+  const opts = { clock: f.clock, researchRuntime: f.researchRuntime, appOdds: f.appOdds, deploymentC,
+    predictionService: { predict: async () => { throw Error('A calibration unavailable'); } } };
+  const instance = new CorrectedRuntime(f.db, opts);
+  assert.ok(instance.legacySpecialist instanceof LegacySpecialist);
+  t.mock.method(instance.legacySpecialist, 'predictWithTuningScope', (_scope, ...args) => f.predictionService.predict(...args));
+  const actual = await instance.prepare(f.job);
+  assert.equal(actual.decisions[0].action, 'ABSTAIN');
+  assert.deepEqual(actual.inputSnapshot.forecasts.C, expected.inputSnapshot.forecasts.C);
+  assert.deepEqual(actual.decisions[1], expected.decisions[1]);
+  assert.equal(actual.inputSnapshot.forecasts.C.recommendation.probabilityConfiguration.sharedSpecialistModel.version, f.packet.model.version);
+});
 
 test('current C excludes statistical markets while preserving the exact independent A specialist recommendation', async () => {
   for (const paper of [false, true]) {

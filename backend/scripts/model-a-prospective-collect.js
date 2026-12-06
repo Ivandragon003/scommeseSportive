@@ -40,8 +40,10 @@ async function main(env = process.env, args = process.argv.slice(2)) {
   if (!Number.isInteger(interval) || interval < 0 || (interval > 0 && interval < 60) || interval > 86400) throw new Error('collection_interval_invalid');
   const { createClient } = require('@libsql/client');
   const { DatabaseService } = require('../dist/db/DatabaseService');
-  const { PredictionService } = require('../dist/services/PredictionService');
-  const { drainModelAProspective, stopModelAProspectiveRecovery, closeModelAProspectiveAdmission } = require('../dist/research/ModelAProspectiveRecorder');
+  const runtime = await require('./model-a-release-runtime').selectedRuntime(env);
+  const { join } = require('node:path');
+  const { PredictionService } = require(join(runtime, 'services/PredictionService'));
+  const { drainModelAProspective, stopModelAProspectiveRecovery, closeModelAProspectiveAdmission } = require(join(runtime, 'research/ModelAProspectiveRecorder'));
   const { refreshModelAProspectiveResults, createModelAProspectiveResultRefreshSink } = require('../dist/research/ModelAProspectiveResultRefresh');
   const client = createClient({ url: env.TURSO_DATABASE_URL.trim(), authToken: env.TURSO_AUTH_TOKEN.trim() });
   let db;

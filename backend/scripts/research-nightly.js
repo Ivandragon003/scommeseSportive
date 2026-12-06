@@ -97,13 +97,15 @@ async function runNightly(options = {}) {
   // Read and validate the old evidence before application initialization can write anything.
   const technicalRecovery = recovery.enabled ? await recoveryPlanFor(env, { clock: () => now,
     clientFactory: options.clientFactory, technicalRecovery: options.technicalRecovery }) : undefined;
+  const recommendationRuntime = useRecommendations
+    ? await require('./model-a-release-runtime').selectNightlyRuntime(env, log) : undefined;
   const { DatabaseService } = require('../dist/db/DatabaseService');
   const db = options.db ?? new DatabaseService({ skipSchemaBootstrap: true });
   try {
     const fixtureAdmission = options.fixtureAdmission ?? (alternativeSources
       ? await createFixtureAdmission(db, env, { clock: options.clock }) : undefined);
     const execute = useRecommendations
-      ? require('../dist/research/ResearchRecommendationNightly').runRecommendationNightly : runResearchNightly;
+      ? require(require('node:path').join(recommendationRuntime, 'research/ResearchRecommendationNightly')).runRecommendationNightly : runResearchNightly;
     const result = await execute(db, { ...options, policy, runId, dynamicMode: useRecommendations,
       ordinaryMatchIds,
       requireExistingCalibration: true,

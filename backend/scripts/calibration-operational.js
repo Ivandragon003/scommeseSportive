@@ -143,6 +143,7 @@ async function main() {
   if (args.includes('--execute') && args.includes('--plan')) throw new Error('Select either plan or execute');
   const result = await runOperationalCalibration({
     execute: args.includes('--execute'), authorizeCalibrationWrites: args.includes('--authorize-calibration-writes'),
+    ...(args.includes('--model-a-corrected') ? { runtime: loadRuntime(resolve(__dirname, '../dist-model-a')) } : {}),
     targetSha256: value('--target-sha256'), backupFile: value('--backup-file'),
     prepareMissingLive: args.includes('--prepare-missing-live'),
   });

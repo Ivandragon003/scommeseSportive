@@ -1,5 +1,7 @@
 node_modules
 dist
+dist-model-a
+.model-a-build-*
 artifacts
 data
 .env
