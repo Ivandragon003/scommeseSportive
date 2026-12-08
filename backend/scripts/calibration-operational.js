@@ -141,12 +141,14 @@ async function main() {
   const args = process.argv.slice(2);
   const value = (name) => { const index = args.indexOf(name); return index < 0 ? undefined : args[index + 1]; };
   if (args.includes('--execute') && args.includes('--plan')) throw new Error('Select either plan or execute');
-  const result = await runOperationalCalibration({
+  const options = {
     execute: args.includes('--execute'), authorizeCalibrationWrites: args.includes('--authorize-calibration-writes'),
     ...(args.includes('--model-a-corrected') ? { runtime: loadRuntime(resolve(__dirname, '../dist-model-a')) } : {}),
     targetSha256: value('--target-sha256'), backupFile: value('--backup-file'),
     prepareMissingLive: args.includes('--prepare-missing-live'),
-  });
+  };
+  const result = await require('./calibration-retention').runWithRetention(options,runOperationalCalibration,
+    {authorizeExecution,requireExistingTarget});
   if (args.includes('--prepare-missing-live') && result.verified) {
     console.log(JSON.stringify({ event: 'nightly_live_calibration_verified',
       runtime: args.includes('--model-a-corrected') ? 'corrected' : 'incumbent',
