@@ -117,7 +117,7 @@ async function run(args, deps = {}) {
           if (execute) {
             const seasonCode=`${String(season).slice(-2)}${String(season+1).slice(-2)}`;
             const imported=await importCapturedSupplement({client,csv:cached.csv,competition:local,seasonStart:season, acquiredAt:cached.acquiredAt,
-              asOf:new Date().toISOString(),sha256:cached.sha256,sourceUrl:`https://www.football-data.co.uk/mmz4281/${seasonCode}/${csvCode}.csv`,
+              asOf:new Date().toISOString(),sha256:cached.sha256,nightlyCsvAttemptId:cached.attemptId,sourceUrl:`https://www.football-data.co.uk/mmz4281/${seasonCode}/${csvCode}.csv`,
               excludedMatchIds:(item.feed.fixtures ?? []).filter(f=>f.action==='BLOCK').flatMap(f=>[f.localMatchId,...(f.relatedLocalMatchIds ?? [])]).filter(Boolean)});
             item.supplement.status='applied'; item.supplement.result=imported; imported.updatedTeamIds.forEach(id=>teams.add(id));
           }

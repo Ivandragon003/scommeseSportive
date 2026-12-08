@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Client } from '@libsql/client';
 import { reviewedSourceIdentityConsistent } from './ReviewedSourceIdentity';
+import { CSV_FIELDS } from './FinalObservationCsv';
 import {
   canonicalTeamName, createLibsqlFootballDataDb, FOOTBALL_DATA_LEAGUE_CODES,
   matchKey, parseFootballDataCsv, seasonToFootballDataCode, syncFootballData,
@@ -10,16 +11,19 @@ import {
 const FIELDS = ['home_shots', 'away_shots', 'home_shots_on_target', 'away_shots_on_target',
   'home_fouls', 'away_fouls', 'home_corners', 'away_corners', 'home_yellow_cards', 'away_yellow_cards',
   'home_red_cards', 'away_red_cards', 'referee'] as const;
+const SHOT_FIELDS = new Set<string>(['home_shots', 'away_shots', 'home_shots_on_target', 'away_shots_on_target']);
 const COUNT_COLUMNS = ['HS', 'AS', 'HST', 'AST', 'HF', 'AF', 'HC', 'AC', 'HY', 'AY', 'HR', 'AR'];
 
 export type CapturedSupplementInput = {
   client: Client; csv: string; competition: string; seasonStart: number;
   acquiredAt: string; asOf: string; sourceUrl: string; sha256: string;
   excludedMatchIds?: readonly string[];
+  nightlyCsvAttemptId?: number;
 };
 export type CapturedSupplementResult = {
   csvRows: number; eligibleRows: number; unmatchedRows: number; ambiguousRows: number; scoreMismatchRows: number;
   updatedMatchIds: string[]; updatedTeamIds: string[]; summary: FootballDataSyncSummary | null;
+  shotFieldEvidence?: { receiptStatus: 'verified_local_receipt' | 'unverified_receipt' | 'storage_unavailable'; recordedFields: number };
 };
 
 function timestamp(value: string): number {
@@ -87,6 +91,27 @@ export async function importCapturedSupplement(input: CapturedSupplementInput): 
     // Expose only execute: the existing adapter must not create nested batches.
     const executor: LibsqlLike = { execute: (statement) => tx.execute(statement as any) };
     const adapter = createLibsqlFootballDataDb(executor);
+    let shotFieldEvidence: CapturedSupplementResult['shotFieldEvidence'];
+    let receipt: { requestedAt: string; finishedAt: string } | null = null;
+    if (input.nightlyCsvAttemptId !== undefined) {
+      shotFieldEvidence = { receiptStatus: 'storage_unavailable', recordedFields: 0 };
+      const schema = await tx.execute(`SELECT name FROM sqlite_master WHERE type='table' AND name IN
+        ('nightly_csv_attempts','nightly_csv_snapshots','final_observation_sources','model_a_shot_field_observations')`);
+      if (schema.rows.length === 4) shotFieldEvidence.receiptStatus = 'unverified_receipt';
+      if (schema.rows.length === 4 && Number.isSafeInteger(input.nightlyCsvAttemptId) && input.nightlyCsvAttemptId > 0) {
+        const found = (await tx.execute({ sql: `SELECT a.requested_at,a.finished_at,s.csv FROM nightly_csv_snapshots s
+          JOIN nightly_csv_attempts a ON a.id=s.attempt_id WHERE a.id=? AND a.season=? AND s.code=?
+            AND s.sha256=? AND s.acquired_at=? AND a.status IN ('success','partial') AND julianday(a.finished_at)<=julianday('now')`,
+        args: [input.nightlyCsvAttemptId, input.seasonStart, code, input.sha256, input.acquiredAt] })).rows[0];
+        const requestedAt = String(found?.requested_at ?? ''), finishedAt = String(found?.finished_at ?? '');
+        const requested = timestamp(requestedAt), finished = timestamp(finishedAt);
+        // Manually seeded receipts use the same time for acquisition, reservation and finish.
+        if (found?.csv === input.csv && requested <= acquired && acquired <= finished && requested < finished && finished <= asOf) {
+          receipt = { requestedAt, finishedAt };
+          shotFieldEvidence.receiptStatus = 'verified_local_receipt';
+        }
+      }
+    }
     const candidates = await adapter.getMatchesForCompetition(input.competition, [input.seasonStart]);
     const scores = await tx.execute({ sql: `SELECT match_id, home_goals, away_goals, source, source_match_id, date FROM matches
       WHERE competition = ? AND date >= ? AND date < ?`,
@@ -123,9 +148,11 @@ export async function importCapturedSupplement(input: CapturedSupplementInput): 
       eligibleLines.push(lines[i + 1]);
       eligibleIds.add(found[0].match_id);
     }
+    const fieldReport = () => shotFieldEvidence ? { shotFieldEvidence } : {};
     const empty = (): CapturedSupplementResult => ({ csvRows: parsed.length, eligibleRows: 0, unmatchedRows, ambiguousRows, scoreMismatchRows,
-      updatedMatchIds: [], updatedTeamIds: [], summary: null });
+      updatedMatchIds: [], updatedTeamIds: [], summary: null, ...fieldReport() });
     if (!eligibleLines.length) { await tx.commit(); return empty(); }
+    let receiptContentStored = false;
     const wrapped: FootballDataDb = {
       getMatchesForCompetition: async (competition, years) =>
         (await adapter.getMatchesForCompetition(competition, years)).filter((match) => eligibleIds.has(match.match_id)),
@@ -163,6 +190,24 @@ export async function importCapturedSupplement(input: CapturedSupplementInput): 
         const args = additions.flatMap(({ field, evidence }) => [`$.fieldProvenance.${field}`, evidence]);
         await tx.execute({ sql: `UPDATE matches SET raw_json = json_set(COALESCE(raw_json, '{}'), ${paths}) WHERE match_id = ?`,
           args: [...args, matchId] });
+        const kickoffAt = String(byId.get(matchId)!.date);
+        if (receipt && shotFieldEvidence && Date.parse(kickoffAt) < acquired) {
+          const observedShots = additions.filter(({ field }) => SHOT_FIELDS.has(field)
+            && after[field] === row[CSV_FIELDS[field]] && Number.isSafeInteger(after[field]) && Number(after[field]) >= 0);
+          if (observedShots.length && !receiptContentStored) {
+            await tx.execute({ sql: `INSERT INTO final_observation_sources(sha256,csv,source,acquired_at)
+              VALUES(?,?,'football_data_csv',?) ON CONFLICT(sha256) DO NOTHING`, args: [input.sha256, input.csv, input.acquiredAt] });
+            receiptContentStored = true;
+          }
+          for (const { field } of observedShots) {
+            const written = await tx.execute({ sql: `INSERT INTO model_a_shot_field_observations
+              (match_id,field,value,kickoff_at,source_sha256,code,season_start,attempt_id,requested_at,acquired_at,finished_at)
+              VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(match_id,field) DO NOTHING`,
+            args: [matchId, field, Number(after[field]), kickoffAt, input.sha256, code, input.seasonStart,
+              input.nightlyCsvAttemptId!, receipt.requestedAt, input.acquiredAt, receipt.finishedAt] });
+            shotFieldEvidence.recordedFields += Number(written.rowsAffected ?? 0);
+          }
+        }
         return true;
       },
     };
@@ -175,7 +220,7 @@ export async function importCapturedSupplement(input: CapturedSupplementInput): 
     if (summary.errors.length || summary.pending || summary.matched !== eligibleLines.length || summary.oddsWritten !== 0) throw new Error('supplement_sync_failed');
     await tx.commit();
     return { csvRows: parsed.length, eligibleRows: eligibleLines.length, unmatchedRows, ambiguousRows, scoreMismatchRows,
-      updatedMatchIds: summary.updatedMatchIds, updatedTeamIds: summary.updatedTeamIds, summary };
+      updatedMatchIds: summary.updatedMatchIds, updatedTeamIds: summary.updatedTeamIds, summary, ...fieldReport() };
   } catch (error) {
     await tx.rollback();
     throw error;

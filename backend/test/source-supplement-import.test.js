@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 const { createClient } = require('@libsql/client');
 const { importCapturedSupplement } = require('../dist/services/SourceSupplementImport');
 
@@ -17,6 +19,7 @@ async function fixture() {
   // exercising a real SQLite transaction with the same transaction interface.
   const client = {
     execute: (...args) => sqlite.execute(...args), close: () => sqlite.close(),
+    executeMultiple: (sql) => sqlite.executeMultiple(sql),
     transaction: async (mode) => {
       assert.equal(mode, 'write');
       await sqlite.execute('BEGIN IMMEDIATE');
@@ -248,5 +251,98 @@ test('football-data.org fixtures require matching positive immutable provider id
     assert.equal(fixtureRow.away_shots,7);
     assert.equal((await read(client,'football_data_org_456')).away_shots,null);
     assert.equal((await read(client,'football_data_org_0')).away_shots,null);
+  } finally { client.close(); }
+});
+
+
+async function installEvidenceSchema(client) {
+  for (const migration of ['034_final_observations.sql', '038_model_a_shot_field_observations.sql']) {
+    await client.executeMultiple(readFileSync(join(__dirname, '../migrations', migration), 'utf8'));
+  }
+  await client.executeMultiple(`CREATE TABLE nightly_csv_attempts(id INTEGER PRIMARY KEY,season INTEGER,status TEXT,requested_at TEXT,finished_at TEXT);
+    CREATE TABLE nightly_csv_snapshots(attempt_id INTEGER,code TEXT,csv TEXT,sha256 TEXT,acquired_at TEXT,PRIMARY KEY(attempt_id,code));`);
+}
+
+async function addNightlyReceipt(client, capture, { seeded = false, snapshot = capture.csv } = {}) {
+  await client.execute({ sql: "INSERT INTO nightly_csv_attempts VALUES (1,2026,'success',?,?)",
+    args: seeded ? [capture.acquiredAt, capture.acquiredAt] : ['2026-09-02T13:59:00Z', '2026-09-02T14:01:00Z'] });
+  await client.execute({ sql: "INSERT INTO nightly_csv_snapshots VALUES (1,'I1',?,?,?)", args: [snapshot, capture.sha256, capture.acquiredAt] });
+}
+
+const readShots = async (client) => (await client.execute('SELECT * FROM model_a_shot_field_observations ORDER BY field')).rows;
+
+test('captured CSV writes immutable per-field shot evidence using the original receipt and current DB clock', async () => {
+  const client = await fixture();
+  try {
+    await installEvidenceSchema(client);
+    await add(client);
+    const csv = [header, line().replace(',10,7,4,3,', ',10,0,4,,')].join('\n');
+    const capture = { ...input(client, csv), nightlyCsvAttemptId: 1 };
+    await addNightlyReceipt(client, capture);
+    const before = Date.now();
+    const imported = await importCapturedSupplement(capture);
+    assert.deepEqual(imported.shotFieldEvidence, { receiptStatus: 'verified_local_receipt', recordedFields: 2 });
+    const shots = await readShots(client);
+    assert.deepEqual(shots.map(row => [row.match_id, row.field, row.value]), [['m1', 'away_shots', 0], ['m1', 'home_shots_on_target', 4]]);
+    for (const row of shots) {
+      assert.equal(row.acquired_at, capture.acquiredAt);
+      assert.equal(row.source_sha256, capture.sha256);
+      assert.equal(row.kickoff_at, '2026-09-01T18:00:00Z');
+      assert.equal(row.provider_published_at, null);
+      assert.ok(Date.parse(row.first_observed_at) >= before && Date.parse(row.first_observed_at) <= Date.now());
+      assert.ok(Date.parse(row.first_observed_at) > Date.parse(capture.asOf));
+    }
+    const source = (await client.execute('SELECT * FROM final_observation_sources')).rows[0];
+    assert.equal(source.csv, csv);
+    assert.equal(createHash('sha256').update(source.csv).digest('hex'), shots[0].source_sha256);
+    assert.equal((await importCapturedSupplement(capture)).shotFieldEvidence.recordedFields, 0);
+    assert.deepEqual(await readShots(client), shots);
+    assert.equal((await client.execute('SELECT COUNT(*) AS n FROM final_observations')).rows[0].n, 0);
+    await client.execute('UPDATE matches SET away_shots=12');
+    assert.equal((await read(client)).away_shots, 12);
+    assert.equal((await readShots(client))[0].value, 0);
+    const fields = 'match_id,field,value,kickoff_at,source_sha256,code,season_start,attempt_id,requested_at,acquired_at,finished_at';
+    await client.execute(`INSERT OR REPLACE INTO model_a_shot_field_observations (${fields})
+      SELECT match_id,field,42,kickoff_at,source_sha256,code,season_start,attempt_id,requested_at,acquired_at,finished_at
+      FROM model_a_shot_field_observations WHERE field='away_shots'`);
+    assert.deepEqual(await readShots(client), shots);
+    await assert.rejects(client.execute(`INSERT INTO model_a_shot_field_observations (${fields},first_observed_at)
+      SELECT 'm2',field,value,kickoff_at,source_sha256,code,season_start,attempt_id,requested_at,acquired_at,finished_at,finished_at
+      FROM model_a_shot_field_observations WHERE field='away_shots'`), /model_a_shot_field_observation_time_invalid/);
+    await assert.rejects(client.execute('UPDATE model_a_shot_field_observations SET value=1'), /model_a_shot_field_observation_immutable/);
+    await assert.rejects(client.execute('DELETE FROM model_a_shot_field_observations'), /model_a_shot_field_observation_immutable/);
+  } finally { client.close(); }
+});
+
+for (const receipt of ['missing', 'seeded', 'tampered', 'no_schema']) {
+  test(`CSV supplement still imports with ${receipt} receipt and records no historical evidence`, async () => {
+    const client = await fixture();
+    try {
+      if (receipt !== 'no_schema') await installEvidenceSchema(client);
+      await add(client);
+      const capture = { ...input(client, [header, line()].join('\n')), nightlyCsvAttemptId: 1 };
+      if (receipt === 'seeded') await addNightlyReceipt(client, capture, { seeded: true });
+      if (receipt === 'tampered') await addNightlyReceipt(client, capture, { snapshot: capture.csv + ' ' });
+      const imported = await importCapturedSupplement(capture);
+      assert.deepEqual(imported.shotFieldEvidence, { receiptStatus: receipt === 'no_schema' ? 'storage_unavailable' : 'unverified_receipt', recordedFields: 0 });
+      assert.equal((await read(client)).away_shots, 7);
+      if (receipt !== 'no_schema') assert.deepEqual(await readShots(client), []);
+    } finally { client.close(); }
+  });
+}
+
+
+test('a later match rejecting the import rolls back observed counts and the original source together', async () => {
+  const client = await fixture();
+  try {
+    await installEvidenceSchema(client);
+    await add(client);
+    await add(client, { id: 'm2', home: 'Other', away: 'Side', raw: '{' });
+    const capture = { ...input(client, [header, line(), line('01/09/26', 'Other', 'Side')].join('\n')), nightlyCsvAttemptId: 1 };
+    await addNightlyReceipt(client, capture);
+    await assert.rejects(importCapturedSupplement(capture), /supplement_sync_failed/);
+    assert.deepEqual(await readShots(client), []);
+    assert.equal((await client.execute('SELECT COUNT(*) AS n FROM final_observation_sources')).rows[0].n, 0);
+    assert.equal((await read(client)).away_shots, null);
   } finally { client.close(); }
 });
