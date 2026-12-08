@@ -120,8 +120,32 @@ test('model percentages calculate whole stakes from opening equity and only avai
  const f=await setup({matches:1}); try {await migrations(f); f.policy=await f.execution.registerPolicy(dynamicPolicy());
   for (const family of ['A','C']) await f.client.execute({sql:"INSERT INTO research_ledger(id,portfolio_id,bet_id,event,available_delta_cents,committed_delta_cents,created_at) VALUES (?,?,NULL,'STAKE',?,?,?)",args:['seed-'+family,'shadow_'+family,-10000,10000,START]});
   const job=(await claim(f)).jobs[0], data=withSelections(f,job);
-  for (const d of data.decisions) d.selections.forEach((c,i)=>c.suggestedStakePercent=[0.84,1.72,3.72][i]);
+  for (const [i, quote] of data.inputSnapshot.quotes.entries()) {
+    if (i !== 2) quote.timestampEvidence = 'provider_update';
+    quote.capturedAt = new Date(Date.parse(START) - (i + 1) * 1000).toISOString();
+    quote.updatedAt = new Date(Date.parse(START) - (i + 1) * 2000).toISOString();
+  }
+  for (const d of data.decisions) {
+    d.quote = { ...d.selections[0].quote };
+    d.selections.forEach((c,i)=>c.suggestedStakePercent=[0.84,1.72,3.72][i]);
+  }
   const result=await f.execution.commitBatch([data]); assert.equal(result.bets.length,4);
+  const saved = (await f.client.execute(`SELECT b.snapshot_json AS bet,b.placed_at AS placed,
+    d.snapshot_json AS decision,d.created_at AS decided,i.id AS input_id,i.snapshot_json AS input
+    FROM dynamic_model_bets b JOIN research_execution_decisions d ON d.id=b.execution_decision_id
+    JOIN research_execution_inputs i ON i.id=d.input_id`)).rows;
+  assert.equal(saved.length, 4);
+  for (const row of saved) {
+    const bet = JSON.parse(row.bet), decision = JSON.parse(row.decision);
+    const exact = JSON.parse(row.input).quotes.find(quote => researchHash(quote) === bet.quoteReceipt.quoteSha256);
+    assert.deepEqual(exact, bet.quote);
+    assert.deepEqual(bet.quoteReceipt, { snapshotTable: 'research_execution_inputs', snapshotId: row.input_id,
+      quoteSha256: researchHash(exact), capturedAt: exact.capturedAt, providerUpdatedAt: exact.timestampEvidence === 'provider_update' ? exact.updatedAt : null, decidedAt: row.decided,
+      captureAgeMs: Date.parse(row.decided) - Date.parse(exact.capturedAt),
+      providerUpdateAgeMs: exact.timestampEvidence === 'provider_update' ? Date.parse(row.decided) - Date.parse(exact.updatedAt) : null });
+    assert.equal(bet.quoteReceipt.decidedAt, row.placed);
+    assert.deepEqual(decision.selections.find(child => child.selectionKey === bet.selectionKey).quoteReceipt, bet.quoteReceipt);
+  }
   for (const family of ['A','C']) { const bets=result.bets.filter(b=>b.family===family);
    assert.deepEqual(bets.map(b=>b.stakeCents).sort((a,b)=>a-b),family==='A'?[840,1720,3720]:[840]);
    assert.ok(bets.every(b=>b.snapshot.baseEquityCents===100000 && b.snapshot.suggestedStakePercent===b.snapshot.stakePercent));

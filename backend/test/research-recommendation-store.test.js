@@ -1182,6 +1182,10 @@ test('only a packet staged fresh on the store clock keeps its original quotes af
   try {
     const { jobs } = await claim(f, f.fixtures, { leaseMs: 900000 });
     const [item, copied, late] = jobs.map(job => prepared(f, job));
+    const providerTime = new Date(Date.parse(START) - 1000).toISOString();
+    item.inputSnapshot.quotes[0].timestampEvidence = 'provider_update';
+    item.inputSnapshot.quotes[0].updatedAt = providerTime;
+    for (const decision of item.decisions) Object.assign(decision.quote, item.inputSnapshot.quotes[0]);
     const staged = f.execution.stagePreparedFixture(item);
     const forged = JSON.parse(JSON.stringify(f.execution.stagePreparedFixture(copied)));
     for (const decision of forged.decisions) decision.quoteCheck = { version: 'nightly-preparation-v1', checkedAt: START };
@@ -1195,6 +1199,12 @@ test('only a packet staged fresh on the store clock keeps its original quotes af
     const result = await f.execution.commitBatch([staged, forged, f.execution.stagePreparedFixture(late)], START);
     assert.deepEqual(result.bets.map(bet => [bet.matchId, bet.odds, bet.placedAt]),
       [[jobs[0].matchId, 2, committedAt], [jobs[0].matchId, 2, committedAt]]);
+    for (const bet of result.bets) {
+      assert.deepEqual(bet.snapshot.quoteReceipt, { snapshotTable: 'research_execution_inputs', snapshotId: bet.snapshot.inputId,
+        quoteSha256: researchHash(bet.snapshot.quote), capturedAt: START, providerUpdatedAt: providerTime, decidedAt: committedAt,
+        captureAgeMs: 360000, providerUpdateAgeMs: 361000 });
+      assert.equal(bet.snapshot.quoteCheck.checkedAt, START);
+    }
     assert.ok(result.decisions.filter(decision => decision.matchId !== jobs[0].matchId)
       .every(decision => decision.action === 'ABSTAIN' && decision.reason === 'real_fresh_quote_required'));
     assert.ok(result.decisions.filter(decision => decision.matchId === jobs[1].matchId).every(decision => decision.quoteCheck === undefined));

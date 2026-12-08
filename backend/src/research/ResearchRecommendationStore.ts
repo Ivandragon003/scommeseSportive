@@ -54,6 +54,15 @@ const LOW_ARCHIVE_REASON = 'low_confidence_archive_only';
 const archiveSelection = ({ market, selection, selectionKey, quote, probability, ev }: PaperSelection) =>
   ({ market, selection, selectionKey, quote, probability, ev, confidence: 'LOW' as const });
 
+// The exact quote was checked against this persisted input before admission.
+function automaticQuoteReceipt(inputId: string, quote: Record<string, any>, decidedAt: string) {
+  const decidedMs = Date.parse(decidedAt);
+  const providerUpdatedAt = quote.timestampEvidence === 'provider_update' ? quote.updatedAt : null;
+  return { snapshotTable: 'research_execution_inputs', snapshotId: inputId, quoteSha256: researchHash(quote),
+    capturedAt: quote.capturedAt, providerUpdatedAt, decidedAt, captureAgeMs: decidedMs - Date.parse(quote.capturedAt),
+    providerUpdateAgeMs: providerUpdatedAt === null ? null : decidedMs - Date.parse(providerUpdatedAt) };
+}
+
 type DecisionPlan = {
   item: RecommendationCommit; job: any; inputId: string; decision: RecommendationDecision; policy: any;
   quoteCheckedAt?: number;
@@ -689,10 +698,12 @@ export class ResearchRecommendationStore {
     const id = randomUUID(), createdAt = iso(at), action = selected.length && !reason ? 'BET' : 'ABSTAIN';
     const { suggestedStakePercent: _suggested, stakePercent: _percent, equityBasisCents: _equity, ...parent } = decision;
     const mode = dynamic ? DYNAMIC_STAKE_MODE : funded ? FUNDED_ACCOUNTING_MODE : PAPER_ACCOUNTING_MODE;
-    const evidence = { ...item.inputSnapshot.match, ...parent, ...(selected[0] ?? {}), action, reason,
+    const recordedSelections: Array<PaperSelection & { quoteReceipt: ReturnType<typeof automaticQuoteReceipt> }> = action === 'BET' ? selected.map(child => ({ ...child,
+      quoteReceipt: automaticQuoteReceipt(inputId, child.quote, createdAt) })) : [];
+    const evidence = { ...item.inputSnapshot.match, ...parent, ...(recordedSelections[0] ?? {}), action, reason,
       decisionMode: mode, accountingMode: mode, stakeMode: mode,
       ...(funded ? {} : { fixedStakeUnits: 1, stakeUnits: action === 'BET' ? 1 : 0, stakeCents: action === 'BET' ? 100 : 0,
-        totalStakeUnits: action === 'BET' ? selected.length : 0 }), selections: action === 'BET' ? selected : [], rejectedSelections: rejected,
+        totalStakeUnits: action === 'BET' ? selected.length : 0 }), selections: recordedSelections, rejectedSelections: rejected,
       archivedSelections: archivedSelections.length ? archivedSelections : undefined,
       policyHash: job.policyHash, policyVersion: policy.version, runId: job.runId, matchId: job.matchId,
       kickoffAt: job.kickoffAt, portfolioId, originDecisionId: decision.originDecisionId, effectiveExecutionDecisionId: id,
@@ -702,7 +713,7 @@ export class ResearchRecommendationStore {
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, args: [id, inputId, decision.originDecisionId, decision.family, decision.modelVersion, portfolioId,
       action, selected[0]?.market ?? decision.market ?? '', selected[0]?.selection ?? decision.selection ?? null, reason, researchJson(evidence), createdAt] });
     const bets: any[] = [];
-    if (action === 'BET') for (const child of selected) {
+    for (const child of recordedSelections) {
       this.assertLease(job, item.leaseToken, this.clock().getTime());
       if (funded) {
         const betId = `${dynamic ? 'dynamic' : 'funded'}:${randomUUID()}`, snapshot = { ...evidence, ...child, modelVersion: decision.modelVersion,
@@ -1059,6 +1070,7 @@ export class ResearchRecommendationStore {
           runId: job.runId, matchId: job.matchId, kickoffAt: job.kickoffAt, portfolioId,
           originDecisionId: decision.originDecisionId, effectiveExecutionDecisionId: id, originInputId: item.originInputId,
           inputId: plan.inputId, inputHash: researchHash(item.inputSnapshot), quote: quote ?? null,
+          ...(action === 'BET' ? { quoteReceipt: automaticQuoteReceipt(plan.inputId, quote, createdAt) } : {}),
           archivedSelections,
           quoteCheck: quoteCheckedAt === undefined ? undefined : { version: NIGHTLY_QUOTE_CHECK_VERSION, checkedAt: iso(quoteCheckedAt) },
           equityBasisCents: equityBasis.get(portfolioId), stakeMode: decision.family === 'A' ? 'RECOMMENDED_PERCENT' : 'FIXED_ONE_PERCENT',
