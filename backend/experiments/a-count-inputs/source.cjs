@@ -88,7 +88,7 @@ function verifiedExtension(match, locks, cutoff, policy) {
   if (GOAL_FIELDS.some(field => !observations.has(field)) || observations.size !== locks.length) {
     return { reason: 'complete_source_locks_missing' };
   }
-  let available = kickoff + 2 * HOUR, goalPayload, csvPayload, csvHash;
+  let available = kickoff + 2 * HOUR, goalPayload, csvPayload, csvHash, firstLocalCount = false;
   const evidenceHashes = [], counts = {};
   for (const field of [...GOAL_FIELDS, ...Object.keys(COUNT_FIELDS)]) {
     const lock = observations.get(field);
@@ -125,6 +125,7 @@ function verifiedExtension(match, locks, cutoff, policy) {
       csvPayload = hashCanonical(row);
       csvHash = evidence.csvSha256;
       counts[outputField] = lock.value;
+      firstLocalCount ||= lock.first_local_observation === true;
     }
     available = Math.max(available, recorded);
     evidenceHashes.push(lock.evidence_sha256);
@@ -143,14 +144,70 @@ function verifiedExtension(match, locks, cutoff, policy) {
   return { row: { matchId: match.match_id, competition: match.competition, kickoffAt: iso(kickoff),
     homeTeamId: policy.aliases[match.home_team_id] ?? match.home_team_id,
     awayTeamId: policy.aliases[match.away_team_id] ?? match.away_team_id,
-    resultAvailableAt: iso(available), availabilityEvidence: 'persisted_final_and_count_observations',
+    resultAvailableAt: iso(available), availabilityEvidence: firstLocalCount
+      ? 'persisted_final_and_first_local_count_observations' : 'persisted_final_and_count_observations',
     sourceEvidenceSha256: hashCanonical([...evidenceHashes, csvHash]), ...counts }, missingFamilies };
+}
+
+// Normalize the new append-only local evidence for the same final/count
+// validation. The record's original timestamp and receipt are part of its hash.
+async function loadFirstLocalCounts(db, ids, grouped, candidates, cutoff, sourceRows) {
+  const { matchKey, parseFootballDataCsv } = require('../../dist/services/FootballDataService');
+  const boundary = iso(cutoff);
+  const { rows } = await db.execute({ sql: `SELECT o.*,
+    EXISTS (SELECT 1 FROM final_observation_conflicts c WHERE c.match_id=o.match_id AND c.field=o.field
+      AND julianday(c.recorded_at) < julianday(?)) AS source_conflict
+    FROM model_a_shot_field_observations o JOIN nightly_csv_attempts a
+      ON a.id=o.attempt_id AND a.season=o.season_start AND a.requested_at=o.requested_at AND a.finished_at=o.finished_at
+      AND a.status IN ('success','partial')
+    JOIN nightly_csv_snapshots s ON s.attempt_id=o.attempt_id AND s.code=o.code AND s.sha256=o.source_sha256
+      AND s.acquired_at=o.acquired_at
+    WHERE o.match_id IN (SELECT value FROM json_each(?))
+      AND julianday(o.first_observed_at) < julianday(?) ORDER BY o.match_id,o.field`,
+  args: [boundary, JSON.stringify(ids), boundary] });
+  for (const proof of rows) {
+    const match = candidates.get(proof.match_id).row, group = grouped.get(proof.match_id) ?? [];
+    if (group.some(lock => lock.field === proof.field)) continue;
+    const kickoff = utc(match.date, true), requested = utc(proof.requested_at), acquired = utc(proof.acquired_at);
+    const finished = utc(proof.finished_at), firstObserved = utc(proof.first_observed_at);
+    const csvHash = proof.source_sha256, scope = Number(proof.season_start);
+    if (!Object.hasOwn(COUNT_FIELDS, proof.field) || !hash(csvHash) || proof.code !== LEAGUES[match.competition]
+      || utc(proof.kickoff_at, true) !== kickoff || proof.provider_published_at !== null
+      || !Number.isInteger(scope) || match.date.slice(0, 10) < `${scope}-07-01`
+      || match.date.slice(0, 10) >= `${scope + 1}-07-01`
+      || !(kickoff < acquired && requested <= acquired && acquired <= finished && requested < finished
+        && finished <= firstObserved && firstObserved < cutoff)
+      || !count(proof.value) || match[proof.field] !== proof.value) continue;
+    if (!sourceRows.has(csvHash)) {
+      const { rows: bodies } = await db.execute({ sql: `SELECT csv FROM final_observation_sources
+        WHERE sha256=? AND source='football_data_csv'`, args: [csvHash] });
+      const csv = bodies[0]?.csv;
+      const indexed = new Map();
+      if (typeof csv === 'string' && sha(csv) === csvHash) for (const row of parseFootballDataCsv(csv)) {
+        const key = matchKey(row.date, row.homeTeam, row.awayTeam);
+        indexed.set(key, indexed.has(key) ? null : row);
+      }
+      sourceRows.set(csvHash, indexed);
+    }
+    const row = sourceRows.get(csvHash).get(matchKey(match.date, match.home_team_name ?? '', match.away_team_name ?? ''));
+    if (!row || row[COUNT_FIELDS[proof.field][0]] !== proof.value) continue;
+    const evidence = JSON.stringify({ provider: 'football_data_csv', matchId: proof.match_id, field: proof.field,
+      value: proof.value, row, code: proof.code, csvSha256: csvHash, acquiredAt: proof.acquired_at,
+      firstLocalObservation: { kickoffAt: proof.kickoff_at, attemptId: proof.attempt_id, seasonStart: scope,
+        requestedAt: proof.requested_at, finishedAt: proof.finished_at, firstObservedAt: proof.first_observed_at } });
+    group.push({ match_id: proof.match_id, field: proof.field, value: proof.value, source: 'football_data_csv',
+      evidence_json: evidence, evidence_sha256: sha(evidence), recorded_at: proof.first_observed_at,
+      csv_source_sha256: csvHash, csv_acquired_at: proof.acquired_at, source_conflict: proof.source_conflict,
+      first_local_observation: true });
+    grouped.set(proof.match_id, group);
+  }
 }
 
 async function loadExtension(db, archive, competition, cutoff, targetIds) {
   const stats = {};
   const withheld = reason => { stats[reason] = (stats[reason] ?? 0) + 1; };
   const { rows } = await db.execute({ sql: `SELECT m.match_id,m.date,m.source_match_id,m.competition,m.home_team_id,m.away_team_id,
+    m.home_team_name,m.away_team_name,m.home_shots,m.away_shots,m.home_shots_on_target,m.away_shots_on_target,
     h.source_team_id AS home_provider_team_id,a.source_team_id AS away_provider_team_id FROM matches m
     LEFT JOIN teams h ON h.team_id=m.home_team_id LEFT JOIN teams a ON a.team_id=m.away_team_id
     WHERE m.source='understat' AND m.competition=? AND julianday(m.date) > julianday(?)
@@ -182,6 +239,8 @@ async function loadExtension(db, archive, competition, cutoff, targetIds) {
     }
   }
   const admitted = [], ids = [...candidates.keys()];
+  const sourceRows = new Map();
+  let firstLocalStorage;
   for (let offset = 0; offset < ids.length; offset += 40) {
     const { rows: proof } = await db.execute({ sql: `SELECT o.match_id,o.field,o.value,o.source,o.evidence_json,o.evidence_sha256,o.recorded_at,
       EXISTS (SELECT 1 FROM final_observation_conflicts c WHERE c.match_id=o.match_id AND c.field=o.field
@@ -198,6 +257,15 @@ async function loadExtension(db, archive, competition, cutoff, targetIds) {
       const group = grouped.get(lock.match_id) ?? [];
       group.push(lock);
       grouped.set(lock.match_id, group);
+    }
+    const missing = ids.slice(offset, offset + 40).filter(id => {
+      const fields = new Set((grouped.get(id) ?? []).map(lock => lock.field));
+      return GOAL_FIELDS.every(field => fields.has(field)) && Object.keys(COUNT_FIELDS).some(field => !fields.has(field));
+    });
+    if (missing.length) {
+      firstLocalStorage ??= (await db.execute({ sql: `SELECT name FROM sqlite_master WHERE type='table' AND name IN
+        ('model_a_shot_field_observations','nightly_csv_attempts','nightly_csv_snapshots','final_observation_sources')` })).rows.length === 4;
+      if (firstLocalStorage) await loadFirstLocalCounts(db, missing, grouped, candidates, cutoff, sourceRows);
     }
     for (const id of ids.slice(offset, offset + 40)) {
       const result = verifiedExtension(candidates.get(id).row, grouped.get(id) ?? [], cutoff, archive.policy);
