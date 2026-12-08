@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const controls = require('./frozen-controls.json');
-const release = require('./release.json');
+const release = require('./release-20261208.json');
 const now = Date.parse('2027-01-03T08:45:00Z');
 const forecastAt = '2027-01-03T08:00:00.000Z';
 const digest = ch => ch.repeat(64);
@@ -60,6 +60,24 @@ function feature(f) {
     a1CountMeans:{configurationHash,inputHash:f.inputHash,fitCutoffAt,trainingAvailableThrough,
       shots:m,fitSummary,fitHash:hashCanonical(fitSummary)}};
 }
+
+const { createHash } = require('node:crypto');
+const { operationalPredictionCodeHash } = require('../../dist-model-a/services/CanonicalBetRecommendation');
+
+test('amendment preserves the frozen predecessor and admits only the compiled corrected producer', () => {
+  const previousBytes = fs.readFileSync(path.join(__dirname, 'release.json'));
+  assert.equal(createHash('sha256').update(previousBytes).digest('hex'),
+    '4df1688a5d0b5ecd4f0be1d2fdaf9c49b1718a0a14031935edaec887e900c3d4');
+  const previous = JSON.parse(previousBytes);
+  assert.deepEqual(release.correctedAppIdentities.map(identity => identity.codeHash), [operationalPredictionCodeHash()]);
+  const fixtureForCurrent = fixture();
+  assert.equal(correctedInput(fixtureForCurrent, document(fixtureForCurrent), now, release), fixtureForCurrent.correctedSporting);
+  assert.throws(() => correctedInput(fixtureForCurrent, document(fixtureForCurrent), now, previous),
+    /corrected_sporting_identity_mismatch/);
+  const oldFixture = fixture();
+  Object.assign(oldFixture.model, previous.correctedAppIdentities[0]);
+  assert.throws(() => correctedInput(oldFixture, document(oldFixture), now, release), /corrected_sporting_identity_mismatch/);
+});
 
 test('real frozen bytes, native curves and single scale identity; no fitted state learned in the runner',()=>{
   assert.match(verifyRelease(),/^[a-f0-9]{64}$/);

@@ -6,7 +6,7 @@ const test = require('node:test');
 const { hashCanonical } = require('../../scripts/model-a-shadow-dedup');
 const { compare } = require('../a-prospective-variants/compare.cjs');
 const { observedBlend } = require('../a-prospective-variants/post-blend.cjs');
-const release = require('../a-prospective-variants/release.json');
+const release = require('../a-prospective-variants/release-20261208.json');
 
 const forecastAt = '2027-01-03T08:00:00.000Z';
 const kickoffAt = '2027-01-03T15:00:00.000Z';

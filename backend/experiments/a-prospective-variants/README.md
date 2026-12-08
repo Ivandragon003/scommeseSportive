@@ -1,6 +1,8 @@
 # Confronto prospettico delle probabilità di A
 
-Il runner legge un export prepartita immutabile e produce una ricevuta locale `technical_only`. Il manifest `release.json` fissa le due build, il codice di applicazione, i parametri e le curve. La ricevuta include il digest del manifest, dell'export e dell'eventuale fit mensile. L'orario di registrazione è quello del calcolo effettivo.
+Il runner legge un export prepartita immutabile e produce una ricevuta locale `technical_only`. Il manifest [della release corrente](release-20261208.json) fissa le due build, il codice di applicazione, i parametri e le curve. La ricevuta include il digest del manifest, dell'export e dell'eventuale fit mensile. L'orario di registrazione è quello del calcolo effettivo.
+
+La [nota di emendamento](EMENDAMENTO-20261208.md) collega l’identità corrente alla release conservata e descrive le condizioni per registrare una futura finestra.
 
 ## Esecuzione
 
