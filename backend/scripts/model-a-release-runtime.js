@@ -32,13 +32,26 @@ async function checkModelARelease(client, env = process.env) {
     && pairedBuild, pairedBuild, params, incumbent, candidate };
 }
 
+class ModelAReleasePreflightError extends Error {
+  constructor(check) {
+    super('model_a_correction_or_rollback_preflight_failed');
+    const summarize = (report) => ({
+      codeRevision: report.runtime.codeRevision,
+      configurationSha256: report.runtime.configurationSha256,
+      competitions: report.competitions.map(({ competition, status, ready, cacheKey }) => ({ competition, status, ready, cacheKey })),
+    });
+    this.report = { pairedBuild: check.pairedBuild, parameters: check.params,
+      incumbent: summarize(check.incumbent), corrected: summarize(check.candidate) };
+  }
+}
+
 async function selectedRuntime(env = process.env) {
   if (!correctedModelAEnabled(env)) return join(__dirname, '../dist');
   const { createClient } = require('@libsql/client');
   const client = createClient({ url: env.TURSO_DATABASE_URL, authToken: env.TURSO_WATCHDOG_READONLY_TOKEN || env.TURSO_AUTH_TOKEN });
   try {
     const check = await checkModelARelease(client, env);
-    if (!check.ready) throw new Error('model_a_correction_or_rollback_preflight_failed');
+    if (!check.ready) throw new ModelAReleasePreflightError(check);
   } finally { client.close(); }
   return join(__dirname, '../dist-model-a');
 }
@@ -50,8 +63,9 @@ async function selectNightlyRuntime(env = process.env, report = console.log, sel
     const selected = await select(env);
     report({ event: 'model_a_nightly_runtime_selected', runtime: 'corrected', preflight: 'ready' });
     return selected;
-  } catch {
+  } catch (error) {
     report({ event: 'model_a_nightly_runtime_degraded', runtime: 'incumbent', reason: 'release_preflight_failed' });
+    if (error instanceof ModelAReleasePreflightError) report({ event: 'model_a_nightly_release_preflight', ...error.report });
     return join(__dirname, '../dist');
   }
 }

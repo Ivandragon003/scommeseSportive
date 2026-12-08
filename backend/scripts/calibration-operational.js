@@ -149,7 +149,10 @@ async function main() {
   });
   if (args.includes('--prepare-missing-live') && result.verified) {
     console.log(JSON.stringify({ event: 'nightly_live_calibration_verified',
-      prepared: result.profiles?.length ?? 0, competitions: result.verified.competitions.map(({ competition, status }) => ({ competition, status })) }));
+      runtime: args.includes('--model-a-corrected') ? 'corrected' : 'incumbent',
+      codeRevision: result.verified.runtime.codeRevision,
+      prepared: result.profiles?.length ?? 0,
+      competitions: result.verified.competitions.map(({ competition, status, cacheKey }) => ({ competition, status, cacheKey })) }));
   } else console.log(JSON.stringify(result));
 }
 

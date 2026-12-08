@@ -91,6 +91,16 @@ get_json() {
   echo
 }
 
+prepare_live_calibration() {
+  local runtime="$1"
+  shift
+  OPERATIONAL_CALIBRATION_ENABLED=true timeout "$CALIBRATION_TIMEOUT_SECONDS" \
+    node scripts/calibration-operational.js --execute --authorize-calibration-writes --prepare-missing-live \
+      --target-sha256 "$NIGHTLY_SOURCE_TARGET_SHA256" \
+      --backup-file "${RUNNER_TEMP:-$(dirname "$NIGHTLY_SOURCE_MANIFEST_FILE")}/calibration-before-${GITHUB_RUN_ID:-$$}-${GITHUB_RUN_ATTEMPT:-1}-${runtime}.json" \
+      "$@"
+}
+
 # GitHub admission is checked before npm/build using read-only workflow metadata.
 # Refuse an unguarded scheduled call rather than falling back to the retired UTC gate.
 if [[ "${GITHUB_EVENT_NAME:-}" == "schedule" || "${NIGHTLY_GUARD_PASSED:-}" == "true" ]]; then
@@ -283,12 +293,15 @@ if [[ "$RESEARCH_NIGHTLY_ENABLED" == "true" ]]; then
         "${RESEARCH_NIGHTLY_RECOMMENDATION_ENABLED:-false}" == "true" &&
         "$VERIFIED_IMPORT_COMPLETED" == "true" && "$RESEARCH_NIGHTLY_DATA_GATES_PASSED" == "true" ]]; then
     echo "Checking Model A live calibration after verified source maintenance..."
-    if ! OPERATIONAL_CALIBRATION_ENABLED=true timeout "$CALIBRATION_TIMEOUT_SECONDS" \
-      node scripts/calibration-operational.js --execute --authorize-calibration-writes --prepare-missing-live \
-        --target-sha256 "$NIGHTLY_SOURCE_TARGET_SHA256" \
-        --backup-file "${RUNNER_TEMP:-$(dirname "$NIGHTLY_SOURCE_MANIFEST_FILE")}/calibration-before-${GITHUB_RUN_ID:-$$}-${GITHUB_RUN_ATTEMPT:-1}.json"; then
+    if ! prepare_live_calibration incumbent; then
       # Keep the failure visible, while each family can still use its own verified inputs.
       REQUIRED_SYNC_FAILURES+=("a-calibration-cache")
+    elif [[ "${MODEL_A_HOME_ADVANTAGE_FIX_ENABLED:-false}" == "true" &&
+            "${MODEL_A_NIGHTLY_CALIBRATION_WARMUP_ENABLED:-false}" == "true" ]]; then
+      echo "Checking corrected Model A live calibration after verified source maintenance..."
+      if ! prepare_live_calibration corrected --model-a-corrected; then
+        echo "::warning::Corrected Model A calibration preparation failed. Nightly will run the paired release preflight."
+      fi
     fi
   fi
   echo "Running explicit Nightly Pre-Match Virtual Betting A/C..."
