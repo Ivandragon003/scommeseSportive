@@ -8,6 +8,7 @@ const { randomUUID } = require('node:crypto');
 const express = require('express');
 const { ResearchStore } = require('../dist/research/ResearchStore');
 const { ManualModelBetService } = require('../dist/services/ManualModelBetService');
+const { inspectPendingResearchSettlements } = require('../dist/research/ResearchRuntime');
 const { createApiRouter } = require('../dist/api/routes');
 const START = '2026-11-02T12:00:00.000Z', KICKOFF = '2026-11-02T13:00:00.000Z';
 async function setup(t, options = {}) {
@@ -21,13 +22,13 @@ async function setup(t, options = {}) {
   await client.execute({ sql: 'INSERT INTO matches VALUES (?,?,NULL,NULL)', args: ['fixture', KICKOFF] });
   const clock = () => new Date(START), research = new ResearchStore(client, async () => {}, { now: clock });
   await research.initializePortfolios();
-  const captured = options.stale ? '2026-11-02T11:30:00.000Z' : START;
+  const captured = options.stale ? '2026-11-02T11:30:00.000Z' : options.capturedAt ?? START;
   const quote = { selection: 'homeWin', market: '1x2', side: 'home', odds: 2, bookmaker: 'Real Bookmaker', source: 'odds_api',
-    priceType: 'prematch', capturedAt: captured, updatedAt: captured };
+    priceType: 'prematch', capturedAt: captured, updatedAt: options.providerUpdatedAt ?? captured };
   const choice = { selection: 'homeWin', bookmakerOdds: 2, confidence: options.confidence || 'MEDIUM', marketTier: options.marketTier, ourProbability: 60 };
   const db = { research, getMatchById: async () => ({ match_id: 'fixture', date: KICKOFF, home_goals: null, away_goals: null,
     home_team_id: 'home', away_team_id: 'away', competition: 'Serie A', home_team_name: 'Home', away_team_name: 'Away' }),
-  getLatestRealOddsSnapshotForMatch: async () => ({ source: 'odds_api', captured_at: captured,
+  getLatestRealOddsSnapshotForMatch: async () => ({ source: 'odds_api', captured_at: captured, snapshot_id: 'odds-fixture',
     allBookmakerOdds: { 'Real Bookmaker': { homeWin: 2, draw: 3, awayWin: 4 } }, usedSyntheticOdds: options.synthetic }) };
   const service = new ManualModelBetService(db, { predict: async () => ({ canonicalRecommendation: { model: { version: 'A-current' }, selected: choice }, valueOpportunities: [choice] }) },
     { preview: async () => ({ status: 'RECOMMENDED', modelVersion: 'C-current', quote, recommendationPacket: { selected: choice } }) }, clock);
@@ -43,6 +44,9 @@ test('manual A/C debit independent portfolios, merge into wallet reads and settl
   const repeat = await service.place(input); assert.equal(repeat.betId, a.betId); assert.equal(repeat.alreadyRegistered, true);
   assert.equal((await research.listBets()).length, 2); assert.equal((await research.listBetViews()).length, 2);
   assert.equal((await research.listBetViews({ portfolioId: 'shadow_A' }))[0].snapshot.decisionMode, 'MANUAL');
+  const pending = await inspectPendingResearchSettlements({ research, getMatchById: async () => ({ home_goals: 2, away_goals: 0 }) });
+  assert.equal(pending.ready, 2);
+  assert.equal((await research.listBetViews({ portfolioId: 'shadow_C' }))[0].snapshot.quote.updatedAt, START);
   assert.equal((await service.evidence(a.betId)).decisions[0].origin, 'MANUAL');
   assert.equal((await client.execute('SELECT COUNT(*) AS n FROM research_jobs')).rows[0].n, 0);
   const evidence = { source: 'understat', homeGoals: 2, awayGoals: 0 };
@@ -62,6 +66,21 @@ test('price/bookmaker/selection/family or insufficient balance cannot create a d
   assert.equal((await research.listLedger()).length, 2); assert.equal((await research.listBets()).length, 0);
 });
 
+test('manual A retains its authentic snapshot reference and does not invent an update timestamp', async (t) => {
+  const { client, service, input } = await setup(t, {
+    capturedAt: '2026-11-02T11:55:00.000Z',
+    providerUpdatedAt: '2026-11-02T11:54:59.999Z',
+  });
+  const placed = await service.place(input);
+  const row = (await client.execute({ sql: 'SELECT snapshot_json FROM manual_model_bets WHERE id=?', args: [placed.betId] })).rows[0];
+  const evidence = JSON.parse(row.snapshot_json);
+  assert.equal(evidence.oddsSnapshotId, 'odds-fixture');
+  assert.equal(evidence.quote.timestampEvidence, 'observed_snapshot');
+  assert.equal(evidence.quote.capturedAt, '2026-11-02T11:55:00.000Z');
+  assert.equal(Object.hasOwn(evidence.quote, 'updatedAt'), false);
+  await assert.rejects(() => service.place({ ...input, family: 'C' }));
+});
+
 test('manual stake may exceed five percent when available funds cover it', async (t) => {
   const { research, service, input } = await setup(t);
   const bet = await service.place({ ...input, stakeCents: 5001 });
@@ -75,6 +94,8 @@ test('stale authentic quotes are archive-only and never move funds', async (t) =
   await service.archive({ ...input, classification: 'LOW' }); await service.archive({ ...input, classification: 'LOW' });
   const records = await service.listArchives(); assert.equal(records.length, 1); assert.equal(records[0].family, 'A');
   assert.equal(records[0].snapshot.executionEligible, false); assert.equal(records[0].snapshot.quoteAgeSeconds, 1800);
+  assert.equal(records[0].snapshot.quote.timestampEvidence, 'observed_snapshot');
+  assert.equal(Object.hasOwn(records[0].snapshot.quote, 'updatedAt'), false);
   assert.equal((await research.listLedger()).length, 2);
 });
 

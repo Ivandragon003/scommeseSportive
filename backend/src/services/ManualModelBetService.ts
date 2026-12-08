@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseService } from '../db/DatabaseService';
 import type { PredictionService } from './PredictionService';
 import { ChallengerPreviewService } from '../research/ChallengerPreviewService';
-import { appRecommendationQuote, appQuoteSettlementSupported } from '../research/AppRecommendationQuotes';
+import { appRecommendationQuote, appQuoteSettlementSupported, type RecommendationQuote } from '../research/AppRecommendationQuotes';
 import { recommendationQuoteReason } from '../research/ResearchRecommendationPolicy';
 import { buildCoherentBookmakerOddsBundle } from './BookmakerOddsSelectionService';
 import { researchHash, researchJson } from '../research/ResearchStore';
@@ -10,6 +10,13 @@ import { paperSelectionKey } from '../research/PaperBetSelections';
 
 export class ManualModelActionError extends Error {
   constructor(message: string, public readonly status = 409) { super(message); }
+}
+
+function persistedManualQuote(quote: RecommendationQuote, family: 'A' | 'C'): RecommendationQuote {
+  if (family === 'C') return quote;
+  // The A snapshot supplies a capture time. The admission fallback is not a provider update.
+  const { updatedAt: _admissionTimestamp, ...observed } = quote;
+  return { ...observed, timestampEvidence: 'observed_snapshot' };
 }
 
 /** Explicit, authenticated user actions; model and quote inputs are always resolved server-side. */
@@ -26,7 +33,7 @@ export class ManualModelBetService {
     const match = await this.db.getMatchById(input.matchId);
     if (!match || match.home_goals != null || match.away_goals != null || !Number.isFinite(Date.parse(match.date))
       || Date.parse(match.date) <= this.clock().getTime()) throw new ManualModelActionError('La partita non è più giocabile.');
-    let selected: any, quote: any, modelVersion: string, classification: string;
+    let selected: any, quote: any, modelVersion: string, classification: string, oddsSnapshotId: string | undefined;
     if (input.family === 'C') {
       const result = await this.preview.preview(input.matchId);
       if (result.status !== 'RECOMMENDED' || !result.recommendationPacket?.selected || !result.quote) {
@@ -40,6 +47,7 @@ export class ManualModelBetService {
       const capturedAt = snapshot.captured_at;
       if (!Number.isFinite(Date.parse(capturedAt)) || !archive && this.clock().getTime() - Date.parse(capturedAt) > 300_000
         || Date.parse(capturedAt) > this.clock().getTime()) throw new ManualModelActionError('La quota salvata è scaduta.');
+      oddsSnapshotId = typeof snapshot.snapshot_id === 'string' ? snapshot.snapshot_id : undefined;
       const bundle = buildCoherentBookmakerOddsBundle(Object.keys(snapshot.allBookmakerOdds || {}).length ? snapshot.allBookmakerOdds
         : snapshot.selectedBookmakerName ? { [snapshot.selectedBookmakerName]: snapshot.liveSelectedOdds || snapshot.selectedOdds || {} } : {});
       const odds = bundle.odds;
@@ -70,7 +78,7 @@ export class ManualModelBetService {
       throw new ManualModelActionError('La quota o il bookmaker sono cambiati. Riapri il consiglio prima di confermare.');
     }
     return { family: input.family, portfolioId: `shadow_${input.family}`, matchId: input.matchId, modelVersion,
-      market: quote.market, selection: input.selection, quote, kickoffAt: match.date,
+      market: quote.market, selection: input.selection, quote, oddsSnapshotId, kickoffAt: match.date,
       homeTeamName: match.home_team_name, awayTeamName: match.away_team_name,
       matchLabel: `${match.home_team_name || ''} – ${match.away_team_name || ''}`, competition: match.competition,
       classification, confidence: classification, probability: selected.ourProbability,
@@ -115,7 +123,8 @@ export class ManualModelBetService {
         FROM research_portfolios p LEFT JOIN research_ledger l ON l.portfolio_id=p.id WHERE p.id=? GROUP BY p.id`, [candidate.portfolioId]);
       if (!portfolio || input.stakeCents > Number(portfolio.available)) throw new ManualModelActionError('Saldo del modello insufficiente.');
       const id = `manual:${randomUUID()}`, placedAt = now.toISOString();
-      const evidence = { ...candidate, stakeCents: input.stakeCents, stakeMode: 'MANUAL_USER_AMOUNT' };
+      const evidence = { ...candidate, quote: persistedManualQuote(candidate.quote, candidate.family),
+        stakeCents: input.stakeCents, stakeMode: 'MANUAL_USER_AMOUNT' };
       await tx.execute({ sql: `INSERT INTO manual_model_bets(id,portfolio_id,match_id,family,model_version,market,selection,odds,stake_cents,snapshot_json,placed_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?)`, args: [id, candidate.portfolioId, candidate.matchId, candidate.family, candidate.modelVersion,
         candidate.market, candidate.selection, candidate.quote.odds, input.stakeCents, researchJson(evidence), placedAt] });
@@ -160,9 +169,12 @@ export class ManualModelBetService {
       if (!fixture || fixture.date !== candidate.kickoffAt || fixture.home_goals != null || fixture.away_goals != null
         || Date.parse(String(fixture.date)) <= this.clock().getTime()) throw new ManualModelActionError('La partita è già iniziata.');
       const id = `manual-archive:${researchHash({ family: candidate.family, matchId: candidate.matchId, selection: candidate.selection })}`;
+      const evidence = { ...candidate, quote: persistedManualQuote(candidate.quote, candidate.family),
+        decisionMode: 'MANUAL_ARCHIVE', executionEligible: false,
+        quoteAgeSeconds: Math.max(0, Math.floor((this.clock().getTime() - Date.parse(candidate.quote.capturedAt)) / 1000)) };
       await tx.execute({ sql: `INSERT OR IGNORE INTO manual_model_archives(id,match_id,family,selection,classification,snapshot_json,created_at)
         VALUES (?,?,?,?,?,?,?)`, args: [id, candidate.matchId, candidate.family, candidate.selection, input.classification,
-        researchJson({ ...candidate, decisionMode: 'MANUAL_ARCHIVE', executionEligible: false, quoteAgeSeconds: Math.max(0, Math.floor((this.clock().getTime() - Date.parse(candidate.quote.capturedAt)) / 1000)) }), this.clock().toISOString()] });
+        researchJson(evidence), this.clock().toISOString()] });
       return { decisionId: id, family: candidate.family, archiveType: 'manual_model' };
     });
   }
