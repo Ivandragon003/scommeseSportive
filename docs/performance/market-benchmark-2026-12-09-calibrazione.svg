@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="300" font-family="sans-serif" font-size="11">
+<rect x="30" y="30" width="180" height="180" fill="none" stroke="#999"/>
+<line x1="30" y1="210" x2="210" y2="30" stroke="#ccc" stroke-dasharray="3,3"/>
+<text x="30" y="22">1: previsto (x) contro osservato (y)</text>
+<polyline points="59.3,183.2 75.7,171.4 86.3,155.5 95.7,149.1 103.6,131.8 111.7,132.3 119.8,123.2 129.6,108.6 141.2,94.1 159.6,75.3" fill="none" stroke="#c0392b" stroke-width="1.6"/>
+<circle cx="59.3" cy="183.2" r="2.2" fill="#c0392b"/>
+<circle cx="75.7" cy="171.4" r="2.2" fill="#c0392b"/>
+<circle cx="86.3" cy="155.5" r="2.2" fill="#c0392b"/>
+<circle cx="95.7" cy="149.1" r="2.2" fill="#c0392b"/>
+<circle cx="103.6" cy="131.8" r="2.2" fill="#c0392b"/>
+<circle cx="111.7" cy="132.3" r="2.2" fill="#c0392b"/>
+<circle cx="119.8" cy="123.2" r="2.2" fill="#c0392b"/>
+<circle cx="129.6" cy="108.6" r="2.2" fill="#c0392b"/>
+<circle cx="141.2" cy="94.1" r="2.2" fill="#c0392b"/>
+<circle cx="159.6" cy="75.3" r="2.2" fill="#c0392b"/>
+<polyline points="57.2,191.4 73.0,171.8 84.3,169.5 94.3,149.1 102.9,135.5 111.8,129.1 121.6,115.5 132.6,104.1 146.8,92.3 168.0,66.3" fill="none" stroke="#2471a3" stroke-width="1.6"/>
+<circle cx="57.2" cy="191.4" r="2.2" fill="#2471a3"/>
+<circle cx="73.0" cy="171.8" r="2.2" fill="#2471a3"/>
+<circle cx="84.3" cy="169.5" r="2.2" fill="#2471a3"/>
+<circle cx="94.3" cy="149.1" r="2.2" fill="#2471a3"/>
+<circle cx="102.9" cy="135.5" r="2.2" fill="#2471a3"/>
+<circle cx="111.8" cy="129.1" r="2.2" fill="#2471a3"/>
+<circle cx="121.6" cy="115.5" r="2.2" fill="#2471a3"/>
+<circle cx="132.6" cy="104.1" r="2.2" fill="#2471a3"/>
+<circle cx="146.8" cy="92.3" r="2.2" fill="#2471a3"/>
+<circle cx="168.0" cy="66.3" r="2.2" fill="#2471a3"/>
+<rect x="270" y="30" width="180" height="180" fill="none" stroke="#999"/>
+<line x1="270" y1="210" x2="450" y2="30" stroke="#ccc" stroke-dasharray="3,3"/>
+<text x="270" y="22">X: previsto (x) contro osservato (y)</text>
+<polyline points="301.9,181.9 308.3,170.0 311.4,165.9 313.4,162.3 315.2,157.7 316.9,162.3 318.6,163.2 320.7,161.4 323.1,162.3 328.3,160.1" fill="none" stroke="#c0392b" stroke-width="1.6"/>
+<circle cx="301.9" cy="181.9" r="2.2" fill="#c0392b"/>
+<circle cx="308.3" cy="170.0" r="2.2" fill="#c0392b"/>
+<circle cx="311.4" cy="165.9" r="2.2" fill="#c0392b"/>
+<circle cx="313.4" cy="162.3" r="2.2" fill="#c0392b"/>
+<circle cx="315.2" cy="157.7" r="2.2" fill="#c0392b"/>
+<circle cx="316.9" cy="162.3" r="2.2" fill="#c0392b"/>
+<circle cx="318.6" cy="163.2" r="2.2" fill="#c0392b"/>
+<circle cx="320.7" cy="161.4" r="2.2" fill="#c0392b"/>
+<circle cx="323.1" cy="162.3" r="2.2" fill="#c0392b"/>
+<circle cx="328.3" cy="160.1" r="2.2" fill="#c0392b"/>
+<polyline points="295.5,184.6 305.0,174.1 310.0,167.7 313.3,167.3 315.8,171.8 317.7,156.4 319.4,157.7 321.2,154.5 323.5,157.7 327.4,155.1" fill="none" stroke="#2471a3" stroke-width="1.6"/>
+<circle cx="295.5" cy="184.6" r="2.2" fill="#2471a3"/>
+<circle cx="305.0" cy="174.1" r="2.2" fill="#2471a3"/>
+<circle cx="310.0" cy="167.7" r="2.2" fill="#2471a3"/>
+<circle cx="313.3" cy="167.3" r="2.2" fill="#2471a3"/>
+<circle cx="315.8" cy="171.8" r="2.2" fill="#2471a3"/>
+<circle cx="317.7" cy="156.4" r="2.2" fill="#2471a3"/>
+<circle cx="319.4" cy="157.7" r="2.2" fill="#2471a3"/>
+<circle cx="321.2" cy="154.5" r="2.2" fill="#2471a3"/>
+<circle cx="323.5" cy="157.7" r="2.2" fill="#2471a3"/>
+<circle cx="327.4" cy="155.1" r="2.2" fill="#2471a3"/>
+<rect x="510" y="30" width="180" height="180" fill="none" stroke="#999"/>
+<line x1="510" y1="210" x2="690" y2="30" stroke="#ccc" stroke-dasharray="3,3"/>
+<text x="510" y="22">2: previsto (x) contro osservato (y)</text>
+<polyline points="525.7,195.0 536.2,185.0 544.5,178.6 551.8,167.7 559.0,161.4 566.2,153.2 574.4,141.8 584.1,131.8 597.3,120.9 620.4,93.0" fill="none" stroke="#c0392b" stroke-width="1.6"/>
+<circle cx="525.7" cy="195.0" r="2.2" fill="#c0392b"/>
+<circle cx="536.2" cy="185.0" r="2.2" fill="#c0392b"/>
+<circle cx="544.5" cy="178.6" r="2.2" fill="#c0392b"/>
+<circle cx="551.8" cy="167.7" r="2.2" fill="#c0392b"/>
+<circle cx="559.0" cy="161.4" r="2.2" fill="#c0392b"/>
+<circle cx="566.2" cy="153.2" r="2.2" fill="#c0392b"/>
+<circle cx="574.4" cy="141.8" r="2.2" fill="#c0392b"/>
+<circle cx="584.1" cy="131.8" r="2.2" fill="#c0392b"/>
+<circle cx="597.3" cy="120.9" r="2.2" fill="#c0392b"/>
+<circle cx="620.4" cy="93.0" r="2.2" fill="#c0392b"/>
+<polyline points="525.3,200.5 535.4,189.5 543.4,179.1 550.5,171.8 557.5,168.2 564.7,149.1 573.2,149.1 584.5,122.3 599.1,113.6 625.0,85.3" fill="none" stroke="#2471a3" stroke-width="1.6"/>
+<circle cx="525.3" cy="200.5" r="2.2" fill="#2471a3"/>
+<circle cx="535.4" cy="189.5" r="2.2" fill="#2471a3"/>
+<circle cx="543.4" cy="179.1" r="2.2" fill="#2471a3"/>
+<circle cx="550.5" cy="171.8" r="2.2" fill="#2471a3"/>
+<circle cx="557.5" cy="168.2" r="2.2" fill="#2471a3"/>
+<circle cx="564.7" cy="149.1" r="2.2" fill="#2471a3"/>
+<circle cx="573.2" cy="149.1" r="2.2" fill="#2471a3"/>
+<circle cx="584.5" cy="122.3" r="2.2" fill="#2471a3"/>
+<circle cx="599.1" cy="113.6" r="2.2" fill="#2471a3"/>
+<circle cx="625.0" cy="85.3" r="2.2" fill="#2471a3"/>
+<rect x="750" y="30" width="180" height="180" fill="none" stroke="#999"/>
+<line x1="750" y1="210" x2="930" y2="30" stroke="#ccc" stroke-dasharray="3,3"/>
+<text x="750" y="22">Over 2,5: previsto (x) contro osservato (y)</text>
+<polyline points="820.8,125.7 830.0,132.3 835.2,122.7 840.0,119.5 844.8,120.0 849.6,120.5 853.8,110.0 858.2,99.5 863.8,95.5 874.0,84.9" fill="none" stroke="#c0392b" stroke-width="1.6"/>
+<circle cx="820.8" cy="125.7" r="2.2" fill="#c0392b"/>
+<circle cx="830.0" cy="132.3" r="2.2" fill="#c0392b"/>
+<circle cx="835.2" cy="122.7" r="2.2" fill="#c0392b"/>
+<circle cx="840.0" cy="119.5" r="2.2" fill="#c0392b"/>
+<circle cx="844.8" cy="120.0" r="2.2" fill="#c0392b"/>
+<circle cx="849.6" cy="120.5" r="2.2" fill="#c0392b"/>
+<circle cx="853.8" cy="110.0" r="2.2" fill="#c0392b"/>
+<circle cx="858.2" cy="99.5" r="2.2" fill="#c0392b"/>
+<circle cx="863.8" cy="95.5" r="2.2" fill="#c0392b"/>
+<circle cx="874.0" cy="84.9" r="2.2" fill="#c0392b"/>
+<polyline points="815.6,135.6 826.3,138.9 832.3,130.5 837.6,127.7 842.2,116.0 847.0,107.2 852.1,107.5 857.7,96.2 865.0,92.4 877.5,79.0" fill="none" stroke="#2471a3" stroke-width="1.6"/>
+<circle cx="815.6" cy="135.6" r="2.2" fill="#2471a3"/>
+<circle cx="826.3" cy="138.9" r="2.2" fill="#2471a3"/>
+<circle cx="832.3" cy="130.5" r="2.2" fill="#2471a3"/>
+<circle cx="837.6" cy="127.7" r="2.2" fill="#2471a3"/>
+<circle cx="842.2" cy="116.0" r="2.2" fill="#2471a3"/>
+<circle cx="847.0" cy="107.2" r="2.2" fill="#2471a3"/>
+<circle cx="852.1" cy="107.5" r="2.2" fill="#2471a3"/>
+<circle cx="857.7" cy="96.2" r="2.2" fill="#2471a3"/>
+<circle cx="865.0" cy="92.4" r="2.2" fill="#2471a3"/>
+<circle cx="877.5" cy="79.0" r="2.2" fill="#2471a3"/>
+<text x="30" y="290" fill="#c0392b">modello A calibrato</text><text x="190" y="290" fill="#2471a3">mercato (media chiusura, senza margine)</text></svg>
