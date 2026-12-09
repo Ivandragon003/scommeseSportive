@@ -135,3 +135,45 @@ Testo da aggiungere a `docs/FORMULARIO-scelte-scartate.md`, sezione "Cartellini 
 | H3, componente posta in classifica (titolo o salvezza entro 6 punti nelle ultime 8 giornate) | Controllo a posteriori +0,05%, IC [−0,000155; +0,000686], 1/5 leghe | Non utile così definita. Il resto di H3 (divario da quote di apertura + derby) è stato promosso per la sola ricerca e non è uno scarto. |
 
 Fonte: [model-a-cards-hypotheses-2026-12-09](performance/model-a-cards-hypotheses-2026-12-09.md). Le stagioni 2023/24–2026/27 sono ora già consultate per queste ipotesi.
+
+## Porting nel runtime (P1–P3)
+
+Studio successivo, pre-registrato il 9 dicembre 2026 prima di vedere i risultati. Stesso protocollo walk-forward, stesse 5.501 partite e stesse linee; Holm sui tre bracci. Riproduzione: `node backend/experiments/model-a-cards/run.cjs porting`. I parametri congelati al 2026-11-05 sono in `artifacts/model-a-cards/frozen-runtime-params.json` (non versionato), con sha256.
+
+I tre bracci:
+- **P1.** H3 ridotta a divario di forza + derby. Il divario `gapA` = |p₁ − p₂| viene dall'1X2 dello stesso `DixonColesModel` del replay, non dalle quote.
+- **P2.** Correzione di livello L = Σ booking points osservati / Σ μ baseline, calcolata sulle ultime 380 partite concluse della lega. Se ce ne sono meno di 190, L = 1.
+- **P3.** Prima L, poi P1 ristimata sull'offset corretto.
+
+| Braccio | Δ LL [IC 95%] | Δ Brier [IC 95%] | p Holm | Leghe non peggiori | Stagioni migliorate | Esito |
+|---|---|---|---|---|---|---|
+| P1 | −0,003556 (−0,60%) [−0,005067; −0,001911] | −0,001456 [−0,001992; −0,000872] | < 0,0015 | 5/5 (tutte migliori) | 4/4 | **Passa** |
+| P2 | −0,007330 (−1,24%) [−0,012284; −0,003734] | −0,002405 [−0,004017; −0,001142] | < 0,0015 | **2/5** | 4/4 | **Non passa** |
+| P3 | −0,010499 (−1,78%) [−0,015281; −0,006629] | −0,003700 [−0,005261; −0,002268] | < 0,0015 | 4/5 | 4/4 | **Passa** |
+
+- **P2 per lega.** Premier −4,98%, Bundesliga −1,51%. Peggiora Serie A (+0,08%), Liga (+0,20%) e Ligue 1 (+0,59%).
+- **P3 per lega.** Premier −5,36%, Bundesliga −1,69%, Liga −0,92%, Serie A −0,48%. Peggiora solo Ligue 1 (+0,28%).
+- **P3 rispetto a P2.** Δ LL −0,003169 (−0,54%), IC [−0,004625; −0,001629]: il termine di intensità aggiunge un guadagno anche dopo la correzione di livello.
+
+**Medie dei booking points, prevista contro osservata:**
+
+| | Totale | Serie A | Premier | Liga | Bundesliga | Ligue 1 |
+|---|---|---|---|---|---|---|
+| Osservata | 4,288 | 4,077 | 4,272 | 4,821 | 4,078 | 4,115 |
+| Baseline | 4,012 (−6,4%) | 4,016 (−1,5%) | 3,586 (−16,1%) | 4,765 (−1,2%) | 3,721 (−8,8%) | 3,887 (−5,5%) |
+| P1 | 4,022 (−6,2%) | 4,036 (−1,0%) | 3,608 (−15,5%) | 4,764 (−1,2%) | 3,715 (−8,9%) | 3,897 (−5,3%) |
+| P2 | 4,283 (−0,1%) | 4,132 (+1,4%) | 4,275 (+0,1%) | 4,791 (−0,6%) | 4,106 (+0,7%) | 4,026 (−2,1%) |
+| P3 | 4,294 (+0,1%) | 4,154 (+1,9%) | 4,301 (+0,7%) | 4,789 (−0,7%) | 4,099 (+0,5%) | 4,037 (−1,9%) |
+
+P2 e P3 rientrano nei limiti di livello: ±2% sul totale e ±5% in ogni lega.
+
+**Varianti descrittive, non usate per la decisione:**
+- divario dalle quote di apertura + derby: −1,05% [−0,008719; −0,003022];
+- divario dall'1X2 del **Modello A corretto e stimato**, con le previsioni cronologiche già archiviate: −0,82% [−0,006535; −0,002986], su 3.839 partite del 2023/24–2025/26, 5/5 leghe e 3/3 stagioni. Sullo stesso sottoinsieme P1 fa −0,64%.
+
+**Avvertenza per il porting.** Il `gapA` del replay è un indicatore debole:
+- viene da un `DixonColesModel` non stimato, con λ = 0,6 × default + 0,4 × xG medio as-of;
+- ha media 0,12 e massimo 0,48;
+- è correlato 0,56 con il divario del Modello A stimato, che ha media 0,25 e massimo 0,96.
+
+Le pendenze di P1/P3 non vanno applicate al divario del Modello A stimato: sposterebbero il livello di circa −5%. Per il runtime vanno usate le pendenze stimate sul divario del Modello A corretto (`alternativeStrictA.withLevel` nel file congelato). In quella forma la combinazione con L non è stata valutata in walk-forward.

@@ -31,6 +31,7 @@ function cardsOf(full) {
     r: Math.max(3, c.negBinParams.r * 0.82), // rCardPoints, as in computeCardsDistribution and DixonColesModel
     homeShare: home + away > 0 ? home / (home + away) : 0.5,
     flat: LINES.map((line) => full.flatProbabilities[`cardsTotalOver${String(line).replace('.', '')}`]),
+    pHome: full.flatProbabilities.homeWin, pAway: full.flatProbabilities.awayWin,
   };
 }
 
@@ -46,6 +47,8 @@ function baselineForecast(match, history) {
     : base;
   return {
     mu: base.mu, r: base.r, homeShare: base.homeShare, flat: base.flat,
+    // 1X2 of the same unfitted DixonColesModel used by the as-of replay (lambda = 0.6*default + 0.4*as-of xG).
+    pHome: base.pHome, pAway: base.pAway,
     muNoRef: noRef.mu, rNoRef: noRef.r, homeShareNoRef: noRef.homeShare,
     hasRefereeStats,
     homeYellowN: supp?.homeTeamStats?.sampleSizeYellow ?? 0,
