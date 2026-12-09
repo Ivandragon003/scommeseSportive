@@ -164,7 +164,7 @@ registro esterno, acquisiti da un canale indipendente dai file valutati.
 ```powershell
 python -B backend/experiments/a-prospective-protocol/evaluate.py `
   --window WINDOW.json --window-sha256 WITNESSED_WINDOW_SHA256 `
-  --release backend/experiments/a-prospective-variants/release-20261209.json `
+  --release backend/experiments/a-prospective-variants/release-20261209-mercato.json `
   --closure CLOSURE.json --closure-sha256 WITNESSED_CLOSURE_SHA256
 ```
 

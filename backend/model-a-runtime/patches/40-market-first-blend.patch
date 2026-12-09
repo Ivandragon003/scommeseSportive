@@ -1,0 +1,104 @@
+--- a/models/value/ValueBettingEngine.ts
++++ b/models/value/ValueBettingEngine.ts
+@@ -1281,18 +1281,18 @@
+     applied: boolean;
+     learnedWeightApplied: boolean;
+     observedModelWeight?: number;
++    /** Corrected A: false when no complete market without margin exists, so no EV can be claimed. */
++    marketAnchored: boolean;
+   } {
+-    if (context.enableMarketBlending !== true || !Number.isFinite(marketProbabilityNoVig) || marketProbabilityNoVig <= 0 || marketProbabilityNoVig >= 1) {
++    if (context.enableMarketBlending !== true || !hasCompanionOdds || !Number.isFinite(marketProbabilityNoVig) || marketProbabilityNoVig <= 0 || marketProbabilityNoVig >= 1) {
+       return { probability: modelProbability, modelWeight: 1, marketWeight: 0, dataQuality: 1 - uncertaintyFactor, applied: false, learnedWeightApplied: false,
+-        ...(context.onNativeBlend ? { observedModelWeight: 1 } : {}) };
++        marketAnchored: false, ...(context.onNativeBlend ? { observedModelWeight: 1 } : {}) };
+     }
+ 
++    // Market-first (benchmark 2026-12-09): A adds no information to bookmaker prices, so the
++    // market carries the probability and the model keeps only a small configurable weight.
+     const dataQuality = this.computeDataQualityScore(category, context, hasCompanionOdds, uncertaintyFactor);
+-    let modelWeight = 0.50 + dataQuality * 0.35;
+-    if (category === 'goal_1x2' || category === 'goal_over' || category === 'goal_ou' || category === 'btts_yes') modelWeight += 0.04;
+-    if (category === 'goal_under' || category === 'btts_no') modelWeight -= 0.04;
+-    if (category === 'player_shots_ot' || category === 'player_yellow_cards') modelWeight -= 0.10;
+-    if (!hasCompanionOdds) modelWeight -= 0.16;
++    let modelWeight = predictionEngineConfig.marketBlending.marketFirstModelWeight;
+ 
+     // Peso appreso dallo storico: corregge l'euristica entro maxShift,
+     // senza mai uscire dai bound globali. L'euristica resta il prior.
+@@ -1313,7 +1313,7 @@
+       learnedWeightApplied = true;
+     }
+ 
+-    modelWeight = this.clampNumber(modelWeight, 0.40, 0.84);
++    modelWeight = this.clampNumber(modelWeight, 0, 1);
+     const marketWeight = 1 - modelWeight;
+     const probability = this.clampNumber(modelProbability * modelWeight + marketProbabilityNoVig * marketWeight, 0.001, 0.999);
+     return {
+@@ -1323,6 +1323,7 @@
+       dataQuality,
+       applied: true,
+       learnedWeightApplied,
++      marketAnchored: true,
+       ...(context.onNativeBlend ? { observedModelWeight: modelWeight } : {}),
+     };
+   }
+@@ -2393,6 +2394,8 @@
+       if (context.onEffectiveProbability) {
+         try { context.onEffectiveProbability(key, effectiveProb, 'vig'); } catch { /* observer only */ }
+       }
++      // Without a complete price sheet there is no market probability and therefore no EV.
++      if (!blended.marketAnchored) continue;
+       const ev           = this.computeExpectedValue(effectiveProb, odds);
+       const edgeRaw      = effectiveProb - impliedRaw;
+       const edgeNoVig    = effectiveProb - impliedNoVig;
+@@ -2567,6 +2570,8 @@
+       if (context.onEffectiveProbability) {
+         try { context.onEffectiveProbability(key, effectiveProb, 'board'); } catch { /* observer only */ }
+       }
++      // Without a complete price sheet there is no market probability and therefore no EV.
++      if (!blended.marketAnchored) continue;
+       const ev = this.computeExpectedValue(effectiveProb, odds);
+       const edgeRaw = effectiveProb - impliedRaw;
+       const edgeNoVig = effectiveProb - impliedNoVig;
+--- a/services/MarketBlendLearningService.ts
++++ b/services/MarketBlendLearningService.ts
+@@ -39,7 +39,7 @@
+ 
+ export interface LearnBlendWeightsOptions {
+   minSamples?: number;
+-  /** Estremi della griglia di ricerca; default allineati ai clamp dell'engine (0.40-0.84). */
++  /** Estremi della griglia di ricerca; default 0-1 come i clamp dell'engine A corretto. */
+   weightMin?: number;
+   weightMax?: number;
+   weightStep?: number;
+@@ -68,8 +68,8 @@
+   options: LearnBlendWeightsOptions = {}
+ ): Record<string, LearnedBlendWeight> {
+   const minSamples = Math.max(10, options.minSamples ?? predictionEngineConfig.marketBlending.learnedBlendMinSamples);
+-  const weightMin = clamp(options.weightMin ?? 0.40, 0, 1);
+-  const weightMax = clamp(options.weightMax ?? 0.84, weightMin, 1);
++  const weightMin = clamp(options.weightMin ?? 0, 0, 1);
++  const weightMax = clamp(options.weightMax ?? 1, weightMin, 1);
+   const weightStep = Math.max(0.005, options.weightStep ?? 0.02);
+ 
+   const byCategory = new Map<string, BlendLearningSample[]>();
+--- a/config/PredictionEngineConfig.ts
++++ b/config/PredictionEngineConfig.ts
+@@ -185,6 +185,8 @@
+     learnedBlendMinSamples: number;
+     /** Maximum deviation of the learned weight from the heuristic weight. Recommended range 0.05-0.30; fallback 0.18. */
+     learnedBlendMaxShift: number;
++    /** Corrected A: base model weight in the market blend (0-1). The benchmark of 2026-12-09 found an optimum of 0. */
++    marketFirstModelWeight: number;
+   };
+   ensemble: {
+     /** Default true. Blends Dixon-Coles goal-market probabilities with an independent Poisson-xG model BEFORE per-family calibration. Backward-compatible: no-op if the fitted model lacks Poisson-xG params. */
+@@ -327,6 +329,7 @@
+     enableLearnedBlendWeights: true,
+     learnedBlendMinSamples: 80,
+     learnedBlendMaxShift: 0.18,
++    marketFirstModelWeight: 0.05,
+   },
+   ensemble: {
+     enabled: true,

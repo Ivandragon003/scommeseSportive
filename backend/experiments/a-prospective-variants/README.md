@@ -1,8 +1,8 @@
 # Confronto prospettico delle probabilità di A
 
-Il runner legge un export prepartita immutabile e produce una ricevuta locale `technical_only`. Il manifest [della release corrente](release-20261209.json) fissa le due build, il codice di applicazione, i parametri e le curve. La ricevuta include il digest del manifest, dell'export e dell'eventuale fit mensile. L'orario di registrazione è quello del calcolo effettivo.
+Il runner legge un export prepartita immutabile e produce una ricevuta locale `technical_only`. Il manifest [della release corrente](release-20261209-mercato.json) fissa le due build, il codice di applicazione, i parametri e le curve. La ricevuta include il digest del manifest, dell'export e dell'eventuale fit mensile. L'orario di registrazione è quello del calcolo effettivo.
 
-Le note di emendamento [del 9 dicembre](EMENDAMENTO-20261209.md) e [dell’8 dicembre](EMENDAMENTO-20261208.md) collegano l’identità corrente alle release conservate e descrivono le condizioni per registrare una futura finestra.
+Le note di emendamento [sul blending di mercato](EMENDAMENTO-20261209-mercato.md), [su Platt](EMENDAMENTO-20261209.md) e [dell’8 dicembre](EMENDAMENTO-20261208.md) collegano l’identità corrente alle release conservate e descrivono le condizioni per registrare una futura finestra.
 
 ## Esecuzione
 

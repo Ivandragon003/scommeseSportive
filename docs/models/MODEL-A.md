@@ -85,6 +85,8 @@ La calibrazione usa replay cronologici e curve isotoniche, cioè correzioni mono
 
 Nel runtime A corretto (`npm run build:model-a`, attivo con `MODEL_A_HOME_ADVANTAGE_FIX_ENABLED`) i quindici esiti goal (1X2, Over/Under 0,5–4,5, BTTS) usano invece la ricetta Platt congelata per esito, stimata sulle cinque leghe insieme, con proiezione di coerenza; doppia chance e DNB derivano dall'1X2 calibrato. Gli altri mercati restano isotonici e il runtime precedente non cambia. Su 3.962 partite valutate con fit su stagioni diverse la log loss macro migliora di −0,0035 [−0,0053, −0,0017] rispetto all'isotonica, 5 leghe su 5. [Implementazione](../../backend/model-a-runtime/services/ModelAGoalPlatt.ts) · [Emendamento ed evidenza](../../backend/experiments/a-prospective-variants/EMENDAMENTO-20261209.md)
 
+Nella stessa build corretta il blending con il mercato parte dal mercato: il modello pesa `marketBlending.marketFirstModelWeight` (default 0,05), il peso appreso può spostarlo di ±0,18 entro 0–1, e senza quote complementari complete l'opportunità non si qualifica. Il [confronto con il mercato](../performance/market-benchmark-2026-12-09.md) ha trovato un peso ottimo del modello pari a 0 e nessuna informazione aggiunta alle quote. L'analisi sportiva del modello resta un'analisi, non un vantaggio sul prezzo. [Emendamento](../../backend/experiments/a-prospective-variants/EMENDAMENTO-20261209-mercato.md)
+
 La Nightly costruisce il servizio con `allowCalibrationRebuild:false`: rilegge
 la coorte e le quote storiche, richiede un profilo persistito con chiave esatta
 e su MISS/errore si astiene per A, senza rifare fit/calibrazione implicitamente.
