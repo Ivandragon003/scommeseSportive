@@ -1,3 +1,4 @@
+import { UNATTRIBUTED_BULK_SOURCE, isMisattributedEurobetSource } from './OddsSnapshotQuarantine';
 import { BacktestBetDetail, BacktestProbabilityMetrics } from '../models/backtesting/BacktestingEngine';
 
 export type BacktestReportFilters = {
@@ -334,6 +335,8 @@ const normalizeToken = (value: unknown): string => String(value ?? '').trim().to
 const normalizeSource = (value: unknown): string => {
   const source = normalizeToken(value);
   if (!source) return 'unknown';
+  // Stored backtests may still carry the misattributed bulk label: never count it as Eurobet.
+  if (isMisattributedEurobetSource(source) || source === UNATTRIBUTED_BULK_SOURCE) return 'odds_api_unattributed';
   if (source.includes('eurobet')) return 'eurobet_scraper';
   if (source.includes('odds_api')) return 'odds_api';
   if (source.includes('fallback')) return 'fallback';

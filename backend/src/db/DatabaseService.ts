@@ -16,7 +16,7 @@ import { ChallengerAdoptionStore } from '../research/ChallengerAdoption';
 import { RuntimeOddsRequestStore } from '../services/odds-provider/RuntimeOddsRequestStore';
 import type { SmartOddsRequestStore } from '../services/odds-provider/SmartOddsRequestStore';
 import { assessFinalObservations } from '../services/FinalObservationLock';
-import { CURRENT_ODDS_MAPPING, LEGACY_ODDS_MAPPING, quarantineLegacyShotTotals } from '../services/OddsSnapshotQuarantine';
+import { CURRENT_ODDS_MAPPING, LEGACY_ODDS_MAPPING, UNATTRIBUTED_BULK_SOURCE, isMisattributedEurobetSource, quarantineLegacyShotTotals } from '../services/OddsSnapshotQuarantine';
 
 type SqlArgs = Record<string, any> | any[];
 const MATCH_UPSERT_CHUNK_SIZE = 100;
@@ -2430,8 +2430,17 @@ export class DatabaseService {
       quarantinedSelections.push(...result.selections.map((selection) => `${field}/${selection}`));
       if (typeof row[field] === 'string') safeRow[field] = JSON.stringify(result.value);
     }
+    // Never present another bookmaker's prices as Eurobet; keep the stored row untouched.
+    const misattributed = isMisattributedEurobetSource(row.source);
+    if (misattributed) {
+      cleaned.eurobet_odds_json = {};
+      if (typeof row.eurobet_odds_json === 'string') safeRow.eurobet_odds_json = '{}';
+      safeRow.source = UNATTRIBUTED_BULK_SOURCE;
+    }
     return {
       ...safeRow,
+      attributionQuarantine: misattributed
+        ? { reason: 'eurobet_label_holds_other_bookmaker_prices', originalSource: row.source } : null,
       selectedOdds: cleaned.selected_odds_json,
       liveSelectedOdds: cleaned.live_selected_odds_json,
       eurobetOdds: cleaned.eurobet_odds_json,
@@ -2757,7 +2766,7 @@ export class DatabaseService {
           ? normalizeOdds(row.eurobetOdds) : {};
         return Object.keys(eurobet).length > 0 ? eurobet : normalizeOdds(row.selectedOdds);
       };
-      const candidates = matchRows.filter((row) => this.isHistoricalOddsSnapshotUsable(row)
+      const candidates = matchRows.filter((row) => !row.attributionQuarantine && this.isHistoricalOddsSnapshotUsable(row)
         && this.historicalOddsTimestamp(row.captured_at) !== null
         && Object.keys(realOdds(row)).length > 0)
         .sort((a, b) => this.historicalOddsTimestamp(b.captured_at)! - this.historicalOddsTimestamp(a.captured_at)!);

@@ -2,6 +2,18 @@
 export const CURRENT_ODDS_MAPPING = 'provider-market-semantics-v2';
 export const LEGACY_ODDS_MAPPING = 'legacy-unverified-v1';
 
+/**
+ * Sources whose "Eurobet" column holds other bookmakers' prices. A bulk route of March-April 2026
+ * stored extractBestOdds(match, 'eurobet'), which silently fell back to the first available bookmaker:
+ * all 1X2 sheets match Pinnacle, Winamax, 1xBet or another listed bookmaker. Quarantined at read time.
+ */
+export const MISATTRIBUTED_EUROBET_SOURCES: ReadonlySet<string> = new Set(['the_odds_api_bulk_eurobet']);
+export const UNATTRIBUTED_BULK_SOURCE = 'the_odds_api_bulk_unattributed';
+
+export function isMisattributedEurobetSource(source: unknown): boolean {
+  return typeof source === 'string' && MISATTRIBUTED_EUROBET_SOURCES.has(source.trim().toLowerCase());
+}
+
 export function quarantineLegacyShotTotals(value: unknown, version: unknown): {
   value: unknown; selections: string[];
 } {

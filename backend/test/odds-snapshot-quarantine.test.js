@@ -38,3 +38,28 @@ test('legacy unverified shots are quarantined in reads while new observed shots 
     assert.equal((await db.getHistoricalOddsDetailMap())['q-match'].odds['shots_total_over_8.5'], 1.22);
   } finally { await db.close(); }
 });
+
+test('bulk snapshots labelled Eurobet but holding other bookmakers prices are never read as Eurobet', async () => {
+  const db = new DatabaseService();
+  try {
+    await db.initPromise;
+    await db.upsertMatch({ matchId: 'eb-match', homeTeamId: 'home', awayTeamId: 'away', homeTeamName: 'Home',
+      awayTeamName: 'Away', date: '2026-04-05T15:00:00.000Z', competition: 'Serie A', season: '2025/2026',
+      homeGoals: 1, awayGoals: 1, source: 'understat' });
+    const sheet = { homeWin: 2.1, draw: 3.3, awayWin: 3.6 };
+    await db.saveOddsSnapshot({ snapshotId: 'mislabelled', matchId: 'eb-match', homeTeamName: 'Home', awayTeamName: 'Away',
+      source: 'the_odds_api_bulk_eurobet', selectedOdds: sheet, liveSelectedOdds: sheet, eurobetOdds: sheet,
+      allBookmakerOdds: { Pinnacle: { 1: 2.1, X: 3.3, 2: 3.6 } }, capturedAt: '2026-04-04T12:00:00.000Z' });
+    const stored = await db.db.execute("SELECT source, eurobet_odds_json FROM odds_snapshots WHERE snapshot_id='mislabelled'");
+    const read = await db.getLatestOddsSnapshotForMatch('eb-match');
+    assert.equal(read.source, 'the_odds_api_bulk_unattributed');
+    assert.deepEqual(read.eurobetOdds, {});
+    assert.equal(read.attributionQuarantine.originalSource, 'the_odds_api_bulk_eurobet');
+    assert.equal((await db.getHistoricalOddsDetailMap())['eb-match'], undefined);
+    // Quarantine is read-time only: the stored row is unchanged.
+    assert.equal(stored.rows[0].source, 'the_odds_api_bulk_eurobet');
+    assert.deepEqual(JSON.parse(stored.rows[0].eurobet_odds_json), sheet);
+  } finally {
+    await db.close();
+  }
+});

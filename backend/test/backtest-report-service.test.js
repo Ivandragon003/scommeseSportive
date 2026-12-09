@@ -225,6 +225,18 @@ test('buildBacktestReport mantiene odds_api distinta da fallback e synthetic', (
   assert.equal(buildBacktestReport({ ...sampleResult, detailedBets: [{ ...sampleResult.detailedBets[0], oddsSource: 'odds_api' }] }, { source: 'odds_api' }).summary.totalBets, 1);
 });
 
+test('buildBacktestReport non conta come Eurobet gli snapshot bulk con etichetta Eurobet errata', () => {
+  const report = buildBacktestReport({
+    ...sampleResult,
+    detailedBets: [
+      { ...sampleResult.detailedBets[0], oddsSource: 'the_odds_api_bulk_eurobet' },
+      { ...sampleResult.detailedBets[1], oddsSource: 'eurobet_scraper_bulk' },
+    ],
+  }, {});
+
+  assert.deepEqual(report.dataset.availableSources, ['eurobet_scraper', 'odds_api_unattributed']);
+});
+
 test('buildBacktestReport conta odds_api con bookmaker nominato come quota reale', () => {
   const report = buildBacktestReport({
     ...sampleResult,
