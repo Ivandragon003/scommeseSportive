@@ -1,0 +1,61 @@
+--- a/services/SharedForecastCalculator.ts
++++ b/services/SharedForecastCalculator.ts
+@@ -1,6 +1,7 @@
+ import { DixonColesModel, FullMatchProbabilities, ScoreMatrix, SupplementaryData } from '../models/core/DixonColesModel';
+ import { PoissonXgModel } from '../models/core/PoissonXgModel';
+ import { blendGoalProbabilities, EnsembleConfig } from './ProbabilityEnsembleService';
++import { applyCardsP3Star } from './ModelACardsIntensity';
+ 
+ export interface PreparedForecast {
+   homeTeamId: string;
+@@ -18,13 +19,15 @@
+ 
+ /** Finish the common goal ensemble. The optional joint proxy preserves the research protocol. */
+ export function finishSharedForecast(prepared: PreparedForecast, poisson: PoissonXgModel | null,
+-  ensemble: EnsembleConfig, includeJointProxy = false): {
++  ensemble: EnsembleConfig, includeJointProxy = false, cardsContext?: { competition?: string }): {
+     full: FullMatchProbabilities; flatProbabilities: Record<string, number>; jointProxy?: number[][];
+   } {
+   const { homeTeamId, awayTeamId, full, matrix } = prepared;
+   const poissonProbabilities = ensemble.enabled && poisson?.hasParams()
+     ? poisson.computeGoalProbabilities(homeTeamId, awayTeamId) : null;
+   const flatProbabilities = blendGoalProbabilities(full.flatProbabilities, poissonProbabilities, ensemble);
++  // Corrected A: frozen P3* booking-point adjustment from the raw ensemble 1X2, league and derby.
++  if (cardsContext) applyCardsP3Star(full.cards, flatProbabilities, { competition: cardsContext.competition, homeTeamId, awayTeamId });
+   if (!includeJointProxy) return { full, flatProbabilities };
+ 
+   // Preserve the actual contextual matrix, including the model's dependence implementation.
+--- a/services/PredictionService.ts
++++ b/services/PredictionService.ts
+@@ -1094,7 +1094,8 @@
+             target.homeTeamId, target.awayTeamId,
+             context.homeXG, context.awayXG, context.supplementaryData,
+           );
+-          const { flatProbabilities: flat } = finishSharedForecast(prepared, poisson, predictionEngineConfig.ensemble);
++          const { flatProbabilities: flat } = finishSharedForecast(prepared, poisson, predictionEngineConfig.ensemble, false,
++            { competition: target.competition });
+           this.enrichFlatProbabilities(flat);
+           applyModelAOneXTwoForm(flat, historicalModel, prepared, poisson, predictionEngineConfig.ensemble,
+             context.homeXG, context.awayXG,
+@@ -2524,7 +2525,8 @@
+       poissonParameters: ensemblePoisson?.getParams() ?? null, dcModelSource, poissonModelSource,
+       ensembleConfig: predictionEngineConfig.ensemble, dcProbabilities: probs.flatProbabilities,
+     });
+-    probs.flatProbabilities = finishSharedForecast(prepared, ensemblePoisson, predictionEngineConfig.ensemble).flatProbabilities;
++    probs.flatProbabilities = finishSharedForecast(prepared, ensemblePoisson, predictionEngineConfig.ensemble, false,
++      { competition: ensembleCompetition }).flatProbabilities;
+ 
+     const statsMarketsEnabled = this.shouldEnableStatMarkets(supp);
+     if (!statsMarketsEnabled) {
+--- a/models/backtesting/BacktestingEngine.ts
++++ b/models/backtesting/BacktestingEngine.ts
+@@ -1585,7 +1585,8 @@
+         target.homeTeamId, target.awayTeamId, context.homeXG, context.awayXG,
+         asOfSupp ? context.supplementaryData : undefined,
+       );
+-      const { full: probs, flatProbabilities: raw } = finishSharedForecast(prepared, poisson, predictionEngineConfig.ensemble);
++      const { full: probs, flatProbabilities: raw } = finishSharedForecast(prepared, poisson, predictionEngineConfig.ensemble, false,
++        { competition: target.competition });
+       const p1 = raw.homeWin ?? 0, px = raw.draw ?? 0, p2 = raw.awayWin ?? 0;
+       raw.double_chance_1x = p1 + px; raw.double_chance_x2 = p2 + px; raw.double_chance_12 = p1 + p2;
+       if (p1 + p2 > 0) { raw.dnb_home = p1 / (p1 + p2); raw.dnb_away = p2 / (p1 + p2); }

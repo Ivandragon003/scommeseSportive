@@ -233,4 +233,4 @@ async function main() {
   console.log(JSON.stringify({ ...summary, frozen }, null, 1));
 }
 
-module.exports = { main };
+module.exports = { main, fitGlm, attachLevel, levelAsOf, walkForward, glmArm, means, strip, LEVEL_WINDOW, LEVEL_MIN };

@@ -18,7 +18,7 @@ const utc = value => typeof value === 'string' && /Z$/.test(value) ? Date.parse(
 const same = (left, right) => left !== undefined && right !== undefined && hashCanonical(left) === hashCanonical(right);
 const finite = value => typeof value === 'number' && Number.isFinite(value);
 const fail = reason => { throw new Error(reason); };
-const releasePath = path.join(__dirname, 'release-20261209-mercato.json');
+const releasePath = path.join(__dirname, 'release-20261210-cartellini.json');
 const manifest = () => read(releasePath);
 
 function verifyRelease() {

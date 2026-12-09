@@ -177,3 +177,47 @@ P2 e P3 rientrano nei limiti di livello: ±2% sul totale e ±5% in ogni lega.
 - è correlato 0,56 con il divario del Modello A stimato, che ha media 0,25 e massimo 0,96.
 
 Le pendenze di P1/P3 non vanno applicate al divario del Modello A stimato: sposterebbero il livello di circa −5%. Per il runtime vanno usate le pendenze stimate sul divario del Modello A corretto (`alternativeStrictA.withLevel` nel file congelato). In quella forma la combinazione con L non è stata valutata in walk-forward.
+
+## P3* (test finale per il runtime)
+
+Ultimo braccio, pre-registrato il 9 dicembre 2026. È P3 con il divario `gapFitA` = |p₁ − p₂| preso dall'1X2 **grezzo dell'ensemble del Modello A corretto e stimato**: Dixon-Coles mescolato con Poisson-xG, prima di forma, calibrazione, Platt e blending col mercato. È lo stesso 1X2 che `finishSharedForecast` ottiene da `blendGoalProbabilities`.
+
+Fonte e confronto:
+- **Campo usato.** `goalComponents.ensemble.probabilities` del replay cronologico archiviato. Su tutte le 5.407 righe coincide esattamente con w·DC + (1 − w)·Poisson.
+- **Campo escluso.** `probabilities.flatProbabilities`: in 4.335 righe il suo 1X2 è già stato sostituito dalla correzione di forma (`applyModelAOneXTwoForm`).
+- **Partite.** 3.839 nel 2023/24–2025/26. Le partite senza riga nel replay (1.986 fra quelle idonee, compreso tutto il 2026/27) sono escluse da entrambi i bracci.
+- **Inferenza.** Bootstrap a blocchi lega–stagione con 2.000 ricampionamenti; nessuna correzione di Holm, perché il braccio è uno solo.
+
+| Δ LL [IC 95%] | Δ Brier [IC 95%] | p | Leghe non peggiori | Stagioni migliorate | Livello medio | Esito |
+|---|---|---|---|---|---|---|
+| −0,012849 (−2,17%) [−0,018752; −0,007817] | −0,004640 [−0,006777; −0,002881] | < 0,0005 | 5/5 | 3/3 | +1,1% sul totale, leghe da −2,4% a +2,7% | **Passa** |
+
+- **Per lega.** Serie A −0,70%, Premier −6,38%, Liga −1,14%, Bundesliga −1,58%, Ligue 1 −0,17%.
+- **Per stagione.** −2,97%, −1,32%, −2,15%.
+
+**Medie dei booking points, prevista contro osservata:**
+
+| | Totale | Serie A | Premier | Liga | Bundesliga | Ligue 1 |
+|---|---|---|---|---|---|---|
+| Osservata | 4,299 | 4,135 | 4,274 | 4,772 | 4,082 | 4,171 |
+| Baseline | 4,036 (−6,1%) | 4,076 (−1,4%) | 3,604 (−15,7%) | 4,774 (0,0%) | 3,755 (−8,0%) | 3,902 (−6,5%) |
+| P3* | 4,345 (+1,1%) | 4,247 (+2,7%) | 4,336 (+1,5%) | 4,821 (+1,0%) | 4,166 (+2,1%) | 4,073 (−2,4%) |
+
+**Coefficienti.** Nelle tre stime walk-forward la pendenza del divario va da −0,36 a −0,32 e quella del derby da +0,10 a +0,16. Stimati su tutto il replay (2022/23–2025/26, 5.047 partite), con L applicato:
+
+| Variabile | Pendenza | Centratura |
+|---|---|---|
+| `gapFitA` | −0,3559 | 0,2300 |
+| `derby` | +0,1587 | 0,0612 |
+
+**Correzione di livello L per lega** al 2026-11-05, sulle ultime 380 partite:
+
+| Serie A | Premier | Liga | Bundesliga | Ligue 1 |
+|---|---|---|---|---|
+| 0,976 | 1,215 | 1,049 | 1,102 | 1,040 |
+
+I parametri congelati sono in `artifacts/model-a-cards/frozen-p3star.json` (non versionato), con sha256.
+
+**Limiti:**
+- tre sole stagioni valutate, senza il 2026/27;
+- L è calcolato sul μ della baseline ricostruita: nel runtime va verificato contro il μ prodotto in tempo reale.

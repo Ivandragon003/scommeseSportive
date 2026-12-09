@@ -2,6 +2,7 @@
 // Single entry point:
 //   node backend/experiments/model-a-cards/run.cjs          -> hypotheses H1-H3
 //   node backend/experiments/model-a-cards/run.cjs porting  -> porting study P1-P3 + frozen runtime params
+//   node backend/experiments/model-a-cards/run.cjs p3star   -> final arm P3* (fitted-A raw ensemble gap) + frozen params
 // Read-only (SELECT on `matches`), no runtime change. Per-match rows -> artifacts/model-a-cards/ (git-ignored).
 const fs = require('node:fs');
 const path = require('node:path');
@@ -96,5 +97,6 @@ async function main() {
   console.log('passed:', passed.join(',') || 'none');
 }
 
-(process.argv[2] === 'porting' ? require('./porting.cjs').main() : main())
+(process.argv[2] === 'porting' ? require('./porting.cjs').main()
+  : process.argv[2] === 'p3star' ? require('./p3star.cjs').main() : main())
   .catch((err) => { console.error(err); process.exit(1); });
