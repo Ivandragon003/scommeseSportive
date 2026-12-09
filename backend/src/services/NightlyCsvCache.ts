@@ -98,6 +98,9 @@ export class NightlyCsvCache {
   }
 }
 
+// football-data.co.uk redirects www to the bare host since November 2026; redirects stay refused.
+export const NIGHTLY_CSV_ORIGIN = 'https://football-data.co.uk';
+
 /** One request per file, no retries within a reserved collection. */
 export async function collectNightlyCsv(options: { cache: NightlyCsvCache; season: number; fetcher?: typeof fetch }) {
   const attemptId = await options.cache.reserve(options.season);
@@ -110,7 +113,7 @@ export async function collectNightlyCsv(options: { cache: NightlyCsvCache; seaso
     for (const code of requestedCodes) {
       try {
         networkRequests++;
-        const response = await (options.fetcher ?? fetch)(`https://www.football-data.co.uk/mmz4281/${seasonCode}/${code}.csv`, { signal: AbortSignal.timeout(15000), redirect: 'error' });
+        const response = await (options.fetcher ?? fetch)(`${NIGHTLY_CSV_ORIGIN}/mmz4281/${seasonCode}/${code}.csv`, { signal: AbortSignal.timeout(15000), redirect: 'error' });
         if (response.status === 429) {
           const header = response.headers.get('retry-after');
           const numeric = Number(header);

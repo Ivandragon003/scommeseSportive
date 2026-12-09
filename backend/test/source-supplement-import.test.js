@@ -167,6 +167,8 @@ test('invalid scope, hash, timestamps, scores or source URL are rejected before 
       { ...base, sha256:'0'.repeat(64) }, { ...base, acquiredAt:'2026-09-04T00:00:00Z' },
       { ...base, asOf:'not-a-date' }, { ...base, sourceUrl:'https://evil.example/mmz4281/2627/I1.csv' },
       { ...base, sourceUrl:'https://www.football-data.co.uk/mmz4281/2627/E0.csv' },
+      { ...base, sourceUrl:'https://football-data.co.uk.evil.example/mmz4281/2627/I1.csv' },
+      { ...base, sourceUrl:'http://football-data.co.uk/mmz4281/2627/I1.csv' },
       input(client,[header,line().replace(/^I1,/,'E0,')].join('\n')),
       input(client,[header,line('01/09/25')].join('\n')),
       input(client,[header,line('31/02/26')].join('\n')),
@@ -344,5 +346,17 @@ test('a later match rejecting the import rolls back observed counts and the orig
     assert.deepEqual(await readShots(client), []);
     assert.equal((await client.execute('SELECT COUNT(*) AS n FROM final_observation_sources')).rows[0].n, 0);
     assert.equal((await read(client)).away_shots, null);
+  } finally { client.close(); }
+});
+
+test('CSV supplement accepts provenance from the bare football-data host', async () => {
+  const client = await fixture();
+  try {
+    await add(client);
+    const csv = [header, line()].join('\n');
+    const result = await importCapturedSupplement({ ...input(client, csv),
+      sourceUrl: 'https://football-data.co.uk/mmz4281/2627/I1.csv' });
+    assert.deepEqual(result.updatedMatchIds, ['m1']);
+    assert.equal((await read(client)).away_shots, 7);
   } finally { client.close(); }
 });

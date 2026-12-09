@@ -44,7 +44,7 @@ async function run(args, deps = {}) {
   const { createClient }=deps.libsql ?? require('@libsql/client');
   const dist=deps.dist ?? '../dist';
   const { SourceFeedStore }=require(path.join(dist,'services/SourceFeedStore'));
-  const { NightlyCsvCache,collectNightlyCsv }=require(path.join(dist,'services/NightlyCsvCache'));
+  const { NightlyCsvCache,collectNightlyCsv,NIGHTLY_CSV_ORIGIN:csvOrigin }=require(path.join(dist,'services/NightlyCsvCache'));
   const client=createClient({url:target,authToken:env.TURSO_AUTH_TOKEN || undefined});
   try {
     const seal = async result => {
@@ -117,7 +117,7 @@ async function run(args, deps = {}) {
           if (execute) {
             const seasonCode=`${String(season).slice(-2)}${String(season+1).slice(-2)}`;
             const imported=await importCapturedSupplement({client,csv:cached.csv,competition:local,seasonStart:season, acquiredAt:cached.acquiredAt,
-              asOf:new Date().toISOString(),sha256:cached.sha256,nightlyCsvAttemptId:cached.attemptId,sourceUrl:`https://www.football-data.co.uk/mmz4281/${seasonCode}/${csvCode}.csv`,
+              asOf:new Date().toISOString(),sha256:cached.sha256,nightlyCsvAttemptId:cached.attemptId,sourceUrl:`${csvOrigin}/mmz4281/${seasonCode}/${csvCode}.csv`,
               excludedMatchIds:(item.feed.fixtures ?? []).filter(f=>f.action==='BLOCK').flatMap(f=>[f.localMatchId,...(f.relatedLocalMatchIds ?? [])]).filter(Boolean)});
             item.supplement.status='applied'; item.supplement.result=imported; imported.updatedTeamIds.forEach(id=>teams.add(id));
           }

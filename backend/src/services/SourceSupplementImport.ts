@@ -11,6 +11,8 @@ import {
 const FIELDS = ['home_shots', 'away_shots', 'home_shots_on_target', 'away_shots_on_target',
   'home_fouls', 'away_fouls', 'home_corners', 'away_corners', 'home_yellow_cards', 'away_yellow_cards',
   'home_red_cards', 'away_red_cards', 'referee'] as const;
+// Provenance from before and after the November 2026 move to the bare host.
+const FOOTBALL_DATA_CSV_HOSTS = new Set(['football-data.co.uk', 'www.football-data.co.uk']);
 const SHOT_FIELDS = new Set<string>(['home_shots', 'away_shots', 'home_shots_on_target', 'away_shots_on_target']);
 const COUNT_COLUMNS = ['HS', 'AS', 'HST', 'AST', 'HF', 'AF', 'HC', 'AC', 'HY', 'AY', 'HR', 'AR'];
 
@@ -56,7 +58,7 @@ export async function importCapturedSupplement(input: CapturedSupplementInput): 
   let url: URL;
   try { url = new URL(input.sourceUrl); } catch { throw new Error('supplement_source_invalid'); }
   const sourcePath = `/mmz4281/${seasonToFootballDataCode(input.seasonStart)}/${code}.csv`;
-  if (url.protocol !== 'https:' || url.hostname !== 'www.football-data.co.uk' || url.port || url.username || url.password
+  if (url.protocol !== 'https:' || !FOOTBALL_DATA_CSV_HOSTS.has(url.hostname) || url.port || url.username || url.password
     || url.pathname !== sourcePath || url.search || url.hash) throw new Error('supplement_source_invalid');
   const lines = input.csv.split(/\r?\n/).filter((line) => line.trim());
   if (lines.length < 2 || lines.some((line) => line.includes('"'))) throw new Error('supplement_csv_invalid');

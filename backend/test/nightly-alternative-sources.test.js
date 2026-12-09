@@ -171,3 +171,13 @@ test('CLI is inert by default and requires explicit operation and target attesta
   assert.equal(fs.existsSync(require('node:url').fileURLToPath(missing)),false);
 });
 function cryptoRandom() { return require('node:crypto').randomUUID(); }
+
+test('the collector requests the bare football-data host and refuses redirects', async () => {
+  const {client,cache}=await fixture();
+  try {
+    const calls=[];
+    const fetcher=async (url,options)=>{ calls.push({url,redirect:options.redirect}); return new Response(testCsv(/\/([^/]+)\.csv$/.exec(url)[1])); };
+    assert.equal((await collectNightlyCsv({cache,season:2026,fetcher})).successful,5);
+    assert.ok(calls.every(call=>call.url.startsWith('https://football-data.co.uk/mmz4281/2627/') && call.redirect==='error'));
+  } finally {client.close();}
+});
