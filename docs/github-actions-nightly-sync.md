@@ -976,6 +976,12 @@ Per fermare le nuove giocate recommendation disabilitare
 `RESEARCH_NIGHTLY_RECOMMENDATION_ENABLED`, conservando workflow completo,
 import e liquidazioni. `RESEARCH_NIGHTLY_ENABLED=false` disabilita tutto il
 processo A/C ma non le liquidazioni esistenti eseguite prima nello script.
+Spegne però anche le uniche richieste a The Odds API della Nightly
+(`nightly` e `nightly_extra`) e l'aggiornamento degli orari di calcio
+d'inizio: con `RUN_ODDS_SYNC` fissato a `false` nel workflow, da fine ottobre
+2026 le quote reali vengono raccolte solo dentro il processo A/C. Prima di
+spegnerlo per sospendere le giocate serve un percorso di raccolta separato
+(verifica del 9 dicembre 2026, [copertura quote](performance/odds-coverage-2026-12-09.md)).
 La sola CLI A/C o un retry saltato non sostituiscono il ciclo manutentivo.
 Non riattivare `AUTO_BET_*` o il worker T−15. Preservare ledger, input,
 snapshot, versioni e migrazioni; usare soltanto rollback di codice compatibili
