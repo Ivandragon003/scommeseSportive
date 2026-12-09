@@ -343,7 +343,12 @@ Una riga CSV non abbinata non implica necessariamente un alias mancante: l'adapt
    In modo `verified-alternatives` usa calendario/risultati FDO verificati e
    conserva gli xG originali. Il supplemento CSV riempie i campi ammessi e
    mancanti attraverso la cache condivisa e il suo limite persistente; senza
-   configurazione/cache valida non viene scaricato direttamente. Aggiorna, se abilitati,
+   configurazione/cache valida non viene scaricato direttamente. I CSV si
+   scaricano da `https://football-data.co.uk` (dal novembre 2026 il sito
+   reindirizza il dominio `www`, e il collettore rifiuta i redirect). Se una
+   raccolta prenotata scarica meno file di quelli richiesti, il log mostra un
+   `::warning::` con il motivo per file (stato HTTP, redirect, timeout, CSV non
+   valido). Aggiorna, se abilitati,
    i [riferimenti fra competizioni](competition-transitions/README.md).
 3. Sincronizza le giocate legacy, liquida le A/C esistenti tramite
    `POST /api/research/settle` e aggiorna l'audit delle prediction concluse.
@@ -806,6 +811,9 @@ contatta il provider quote e non registra giocate.
 - `RESEARCH_NIGHTLY_DB_MONITOR_ENABLED=true` attiva il controllo DB separato.
   Richiede `TURSO_DATABASE_URL` e `TURSO_WATCHDOG_READONLY_TOKEN` dedicato:
   non ripiega sul token di scrittura.
+- Il monitor DB segnala `nightly_csv_stale` quando l'ultima raccolta CSV
+  football-data riuscita (`nightly_csv_attempts`) ha più di 8 giorni: con al
+  massimo due tentativi a settimana significa almeno due finestre perse.
 - Il monitor DB valuta la quota Odds API dello scope configurato in
   `ODDS_API_ACCOUNT_SCOPE` (default `primary`); l'overview conserva anche gli
   account storici. Un vecchio scope esaurito non blocca il nuovo account.

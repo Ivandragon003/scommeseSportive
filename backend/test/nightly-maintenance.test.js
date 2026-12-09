@@ -81,6 +81,7 @@ printf '{"success":true}\\n'`);
     printf 'sources:%s\\n' "$*" >> "$CALL_LOG"
     if [[ "$SOURCE_FAILURE" == "true" ]]; then exit 1; fi
     printf '{"schemaVersion":1,"updatedTeamIds":[]}\\n'; exit 0 ;;
+  scripts/nightly-csv-warning.js) printf 'csv-warning:%s\\n' "$*" >> "$CALL_LOG"; exit 0 ;;
   scripts/nightly-source-context.js) printf 'recompute:%s\\n' "$*" >> "$CALL_LOG"; exit 0 ;;
   scripts/calibration-operational.js) printf 'cache:%s:%s\\n' "$OPERATIONAL_CALIBRATION_ENABLED" "$*" >> "$CALL_LOG"; [[ "$CACHE_FAILURE" != "true" ]]; exit $? ;;
   scripts/research-nightly.js)

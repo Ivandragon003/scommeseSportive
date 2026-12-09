@@ -204,6 +204,10 @@ elif [[ -n "${NIGHTLY_SOURCE_TARGET_SHA256:-}" && -n "${NIGHTLY_SOURCE_SEASON:-}
 else
   echo "CSV collection not configured; no direct or unbudgeted supplemental download."
 fi
+if [[ -s "$NIGHTLY_SOURCE_MANIFEST_FILE" ]]; then
+  # Visible warning only: a short CSV download must not go unnoticed for weeks again.
+  node scripts/nightly-csv-warning.js "$NIGHTLY_SOURCE_MANIFEST_FILE" || true
+fi
 
 if [[ "$PLAYER_AVAILABILITY_ENABLED" == "true" ]]; then
   echo "Saving local last-five lineup predictions; API-Football enrichment is optional..."

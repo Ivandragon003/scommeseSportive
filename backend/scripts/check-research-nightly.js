@@ -79,6 +79,20 @@ async function inspectGithub({ now = new Date(), token, repository, expectSchedu
     limitation: 'Full enabled A/C completion requires successful Run nightly sync and Confirm enabled A/C completion steps; database decisions require the read-only database check.' };
 }
 
+const CSV_STALE_DAYS = 8;
+// The football-data supplement is collected at most twice a week; eight days without a
+// success means at least two missed windows. An absent ledger means collection was never set up.
+async function inspectCsvCollection(client, now) {
+  const table = await client.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='nightly_csv_attempts'");
+  if (!table.rows.length) return { state: 'NOT_CONFIGURED', stale: false, lastSuccessAt: null, ageDays: null, thresholdDays: CSV_STALE_DAYS };
+  const last = await client.execute("SELECT MAX(COALESCE(finished_at,requested_at)) AS at FROM nightly_csv_attempts WHERE status='success'");
+  const lastSuccessAt = last.rows[0]?.at ? String(last.rows[0].at) : null;
+  const ageDays = lastSuccessAt && validTime(lastSuccessAt) ? (now.getTime() - Date.parse(lastSuccessAt)) / 86400000 : null;
+  const stale = ageDays === null || ageDays > CSV_STALE_DAYS;
+  return { state: stale ? 'STALE' : 'RECENT', stale, lastSuccessAt,
+    ageDays: ageDays === null ? null : Math.round(ageDays * 10) / 10, thresholdDays: CSV_STALE_DAYS };
+}
+
 async function inspectDatabase(client, { now = new Date(), expectEnabled = false, oddsAccountScope = 'primary' } = {}) {
   const { researchNightlyStatus, inspectPaperAccounting, inspectFundedAccounting, inspectDynamicAccounting } = require('../dist/research/ResearchMonitoring');
   const { SmartOddsRequestStore } = require('../dist/services/odds-provider/SmartOddsRequestStore');
@@ -117,6 +131,7 @@ async function inspectDatabase(client, { now = new Date(), expectEnabled = false
     inspectPaperAccounting(client), inspectFundedAccounting(client), inspectDynamicAccounting(client),
   ]);
   const after = await client.execute('SELECT COUNT(*) AS count,MAX(rowid) AS last FROM research_ledger');
+  const csvCollection = await inspectCsvCollection(client, now);
   const stableAccounting = JSON.stringify(before.rows) === JSON.stringify(after.rows);
   const nightly = researchNightlyStatus(runs.rows.map((run) => ({ schedulerName: run.scheduler_name, startedAt: run.started_at,
     endedAt: run.ended_at, success: Boolean(Number(run.success)), error: safeCode(run.error), summary: parse(run.summary_json) })), now, expectEnabled);
@@ -150,10 +165,11 @@ async function inspectDatabase(client, { now = new Date(), expectEnabled = false
   if (stableAccounting && accountingErrors) issues.push('virtual_accounting_integrity');
   if (dynamicAccounting.stable && dynamicAccounting.errors) issues.push(dynamicAccounting.failures.includes('dynamic_schema_required') ? 'dynamic_schema_required' : 'dynamic_accounting_integrity');
   if (fundedAccounting.stable && fundedAccounting.errors) issues.push(fundedAccounting.failures.includes('funded_schema_required') ? 'funded_schema_required' : 'funded_accounting_integrity');
+  if (csvCollection.stale) issues.push('nightly_csv_stale');
   if (paperAccounting.stable && paperAccounting.errors) issues.push(paperAccounting.failures.includes('paper_schema_required') ? 'paper_schema_required' : 'paper_accounting_integrity');
   return { checkedAt: now.toISOString(), ok: issues.length === 0, issues, nightly,
     pendingSettlements, accounting: { stable: stableAccounting, checked: stableAccounting, errors: stableAccounting ? accountingErrors : null },
-    paperAccounting, fundedAccounting, dynamicAccounting, odds, activeOdds, delivery: { externalConfigured: false, note: 'No external message was sent by this check.' } };
+    paperAccounting, fundedAccounting, dynamicAccounting, csvCollection, odds, activeOdds, delivery: { externalConfigured: false, note: 'No external message was sent by this check.' } };
 }
 
 async function main() {
@@ -175,7 +191,7 @@ async function main() {
   if (output.github?.ok === false || output.database?.ok === false) process.exitCode = 1;
 }
 
-module.exports = { expectedSchedule, inspectGithub, inspectDatabase };
+module.exports = { expectedSchedule, inspectGithub, inspectDatabase, inspectCsvCollection };
 if (require.main === module) main().catch((error) => {
   console.error(JSON.stringify({ ok: false, issues: [safeCode(error?.message) ?? 'nightly_watchdog_unavailable'] }));
   process.exitCode = 1;

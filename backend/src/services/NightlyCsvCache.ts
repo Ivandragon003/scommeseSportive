@@ -101,12 +101,24 @@ export class NightlyCsvCache {
 // football-data.co.uk redirects www to the bare host since November 2026; redirects stay refused.
 export const NIGHTLY_CSV_ORIGIN = 'https://football-data.co.uk';
 
+export type NightlyCsvFailure = { code: CsvCode; reason: string };
+
+/** Classify a failed request; the reason is reported, never used to retry. */
+export function nightlyCsvErrorReason(error: unknown): string {
+  const failure = error as { name?: string; message?: string; cause?: { message?: string } } | null;
+  if (failure?.message === 'nightly_csv_too_large') return 'too_large';
+  if (failure?.name === 'TimeoutError' || failure?.name === 'AbortError') return 'timeout';
+  if (/redirect/i.test(String(failure?.cause?.message ?? failure?.message ?? ''))) return 'redirect_refused';
+  return 'network_error';
+}
+
 /** One request per file, no retries within a reserved collection. */
 export async function collectNightlyCsv(options: { cache: NightlyCsvCache; season: number; fetcher?: typeof fetch }) {
   const attemptId = await options.cache.reserve(options.season);
-  if (attemptId === null) return { attemptId: null, networkRequests: 0, successful: 0, reason: 'collection_budget_or_pending' };
+  if (attemptId === null) return { attemptId: null, networkRequests: 0, requested: 0, successful: 0, failures: [] as NightlyCsvFailure[], reason: 'collection_budget_or_pending' };
   const seasonCode = `${String(options.season).slice(-2)}${String(options.season + 1).slice(-2)}`;
   const successes: Array<{ code: CsvCode; csv: string; acquiredAt: string }> = [];
+  const failures: NightlyCsvFailure[] = [];
   let networkRequests = 0, retryAfterSeconds = 0;
   const requestedCodes = await options.cache.retryCodes(attemptId, options.season);
   try {
@@ -118,9 +130,12 @@ export async function collectNightlyCsv(options: { cache: NightlyCsvCache; seaso
           const header = response.headers.get('retry-after');
           const numeric = Number(header);
           const until = header && Number.isFinite(Date.parse(header)) ? (Date.parse(header) - Date.now()) / 1000 : 0;
-          retryAfterSeconds = Math.max(86400, Number.isFinite(numeric) ? numeric : 0, until); break;
+          retryAfterSeconds = Math.max(86400, Number.isFinite(numeric) ? numeric : 0, until);
+          failures.push({ code, reason: 'http_429' }); break;
         }
-        if (!response.ok || Number(response.headers.get('content-length') ?? 0) > 5_000_000 || !response.body) continue;
+        if (!response.ok) { failures.push({ code, reason: `http_${response.status}` }); continue; }
+        if (Number(response.headers.get('content-length') ?? 0) > 5_000_000) { failures.push({ code, reason: 'too_large' }); continue; }
+        if (!response.body) { failures.push({ code, reason: 'empty_body' }); continue; }
         const reader = response.body.getReader();
         const chunks: Uint8Array[] = []; let size = 0;
         for (;;) {
@@ -131,11 +146,14 @@ export async function collectNightlyCsv(options: { cache: NightlyCsvCache; seaso
           chunks.push(chunk.value);
         }
         const csv = Buffer.concat(chunks).toString('utf8');
-        if (!csv || Buffer.byteLength(csv) > 5_000_000 || !validCsv(csv, code)) continue;
+        if (!csv || Buffer.byteLength(csv) > 5_000_000 || !validCsv(csv, code)) { failures.push({ code, reason: 'invalid_csv' }); continue; }
         successes.push({ code, csv, acquiredAt: new Date().toISOString() });
-      } catch { /* A failed request consumes the same durable collection slot. */ }
+      } catch (error) {
+        // A failed request consumes the same durable collection slot; keep why it failed.
+        failures.push({ code, reason: nightlyCsvErrorReason(error) });
+      }
     }
   } finally { await options.cache.finish(attemptId, options.season, successes, retryAfterSeconds); }
-  return { attemptId, networkRequests, successful: successes.length,
+  return { attemptId, networkRequests, requested: requestedCodes.length, successful: successes.length, failures,
     reason: successes.length === requestedCodes.length ? null : retryAfterSeconds ? 'provider_rate_limited' : 'collection_incomplete' };
 }

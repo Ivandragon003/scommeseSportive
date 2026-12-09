@@ -181,3 +181,22 @@ test('the collector requests the bare football-data host and refuses redirects',
     assert.ok(calls.every(call=>call.url.startsWith('https://football-data.co.uk/mmz4281/2627/') && call.redirect==='error'));
   } finally {client.close();}
 });
+
+test('a short collection reports why each file failed instead of discarding it', async () => {
+  const {client,cache}=await fixture();
+  try {
+    const fetcher=async url=>{
+      const code=/\/([^/]+)\.csv$/.exec(url)[1];
+      if (code==='I1') return new Response('missing',{status:404});
+      if (code==='E0') throw new TypeError('fetch failed',{cause:new Error('unexpected redirect')});
+      if (code==='SP1') throw Object.assign(new Error('aborted'),{name:'TimeoutError'});
+      if (code==='D1') return new Response('<html>error</html>');
+      return new Response(testCsv(code));
+    };
+    const result=await collectNightlyCsv({cache,season:2026,fetcher});
+    assert.equal(result.requested,5);
+    assert.equal(result.successful,1);
+    assert.deepEqual(result.failures,[{code:'I1',reason:'http_404'},{code:'E0',reason:'redirect_refused'},
+      {code:'SP1',reason:'timeout'},{code:'D1',reason:'invalid_csv'}]);
+  } finally {client.close();}
+});
