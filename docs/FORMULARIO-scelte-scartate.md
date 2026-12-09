@@ -172,3 +172,26 @@ Riproduzione: `backend/experiments/model-a-venue/venue-model.js` e `replay.js`.
 Input, `summary.json` con hash e `predictions.jsonl` sono negli artefatti locali
 `artifacts/model-a-venue/`; conservarli insieme, non sono automaticamente
 versionati. Nessuna nuova prova è autorizzata dalla presenza di questo catalogo.
+
+## Strategia sul prezzo: quota minima da cercare su Eurobet
+
+**Non costruita (decisione dell'utente, 9 dicembre 2026).** L'ipotesi era
+giocare senza modello quando un bookmaker paga più della probabilità di
+Pinnacle senza margine, e mostrare la quota minima `q_min = (1+m)/p_mercato`
+da cercare su Eurobet. Verifica in sola lettura su 7.082 partite delle cinque
+leghe, 2022/23–2025/26: [rapporto](performance/price-edge-2026-12-09.md).
+
+| Bet365, soglia m = 2% | Margine proporzionale | Shin | Potenza |
+|---|---|---|---|
+| Giocate · CLV [IC 95%] | 321 · +2,7% [+1,1; +4,4] | 116 · +1,9% [−0,3; +4,2] | 77 · +1,2% [−1,4; +3,6] |
+| CLV 1X2 | +1,6% (275) | −0,3% (93) | — |
+| CLV 2024/25 e 2025/26 | +2,9%, +2,3% | −0,5%, −0,9% | — |
+
+Il vantaggio apparente dipende dal metodo che toglie il margine: con Shin e
+potenza, che ne tolgono di più alle quote alte, sull'1X2 sparisce e nelle due
+stagioni più recenti è nullo. Il rendimento reale non è mai dimostrato. Il solo
+CLV stabile è prendere ogni volta la quota migliore fra tutti i bookmaker, che
+non si può fare su un unico sito; Eurobet ha margini più alti di Bet365.
+Nessuna modifica all'interfaccia. **Non riproporre** senza dati nuovi: quote
+reali di apertura e chiusura del bookmaker effettivamente giocabile, raccolte
+in anticipo e valutate con più metodi di rimozione del margine.
