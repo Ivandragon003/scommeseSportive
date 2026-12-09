@@ -1,0 +1,3120 @@
+{
+ "proportional": {
+  "scope": {
+   "marginMethod": "proportional",
+   "matches": 7082,
+   "candidatePrices": 130652,
+   "afterAnomalyFilter": 125859,
+   "excludedAnomalous": 4793,
+   "seasons": [
+    "2022/2023",
+    "2023/2024",
+    "2024/2025",
+    "2025/2026"
+   ],
+   "leagues": [
+    "Bundesliga",
+    "La Liga",
+    "Ligue 1",
+    "Premier League",
+    "Serie A"
+   ]
+  },
+  "byThreshold": {
+   "Bet365|0.00": {
+    "bets": 739,
+    "meanEdge": 0.031106841953558034,
+    "meanOdds": 6.3357510148849805,
+    "clv": 0.005296080954461794,
+    "clvCi95": [
+     -0.003637399449255216,
+     0.014079568531188887
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.5345060893098782,
+    "roi": -0.030960757780784828,
+    "roiCi95": [
+     -0.19299388528325337,
+     0.1346212980551786
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 1.0921322828931026,
+    "unfiltered": 0.00546118553208977
+   },
+   "Bet365|0.01": {
+    "bets": 470,
+    "meanEdge": 0.04618706143181671,
+    "meanOdds": 7.188425531914895,
+    "clv": 0.01992893356731175,
+    "clvCi95": [
+     0.007588146598831936,
+     0.03181443222499533
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.5914893617021276,
+    "roi": -0.07082978723404255,
+    "roiCi95": [
+     -0.27466770015189684,
+     0.16002109053497932
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.45077033169016534,
+    "unfiltered": 0.020021315546268844
+   },
+   "Bet365|0.02": {
+    "bets": 321,
+    "meanEdge": 0.06083789517660073,
+    "meanOdds": 7.973644859813084,
+    "clv": 0.026752009353243452,
+    "clvCi95": [
+     0.010674780570944512,
+     0.04375738170138646
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.6043613707165109,
+    "roi": -0.0977258566978193,
+    "roiCi95": [
+     -0.36078178047839504,
+     0.22657279965640273
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.48808620264115793,
+    "unfiltered": 0.027042705091747984
+   },
+   "Bet365|0.03": {
+    "bets": 232,
+    "meanEdge": 0.07455719100371304,
+    "meanOdds": 8.511982758620688,
+    "clv": 0.031184573588968506,
+    "clvCi95": [
+     0.011194543815839134,
+     0.051666246217955784
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.6293103448275862,
+    "roi": -0.04297413793103448,
+    "roiCi95": [
+     -0.3676987363801453,
+     0.4128882978723397
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.5618312596497104,
+    "unfiltered": 0.031184573588968506
+   },
+   "Bet365|0.05": {
+    "bets": 137,
+    "meanEdge": 0.09904886738366867,
+    "meanOdds": 9.795255474452553,
+    "clv": 0.05173588787213927,
+    "clvCi95": [
+     0.023298960831151797,
+     0.08145610564600951
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.656934306569343,
+    "roi": -0.025547445255474453,
+    "roiCi95": [
+     -0.4423611111111111,
+     0.4443562030075181
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.5734838870566379,
+    "unfiltered": 0.05173588787213927
+   },
+   "Bwin (solo 1X2)|0.00": {
+    "bets": 290,
+    "meanEdge": 0.02370690832908606,
+    "meanOdds": 6.5361379310344825,
+    "clv": 0.0007460531013346872,
+    "clvCi95": [
+     -0.011641862171577692,
+     0.014281796449533417
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.5172413793103449,
+    "roi": 0.106,
+    "roiCi95": [
+     -0.16861805555555556,
+     0.4053052241047822
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 15.196068629443614,
+    "unfiltered": 0.0009777772366476188
+   },
+   "Bwin (solo 1X2)|0.01": {
+    "bets": 162,
+    "meanEdge": 0.03900149672068674,
+    "meanOdds": 7.903456790123458,
+    "clv": -0.002636660445602519,
+    "clvCi95": [
+     -0.02255799076171041,
+     0.01709129857468633
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.5061728395061729,
+    "roi": 0.0743827160493827,
+    "roiCi95": [
+     -0.3563291139240506,
+     0.5384578755672315
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": null,
+    "unfiltered": -0.0021532984076255784
+   },
+   "Bwin (solo 1X2)|0.02": {
+    "bets": 91,
+    "meanEdge": 0.05783929656202501,
+    "meanOdds": 10.035494505494505,
+    "clv": 0.003226613321382787,
+    "clvCi95": [
+     -0.028350328812900605,
+     0.03646965313968627
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.5274725274725275,
+    "roi": 0.0653846153846154,
+    "roiCi95": [
+     -0.546679775280899,
+     0.8870569098240462
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 9.967446176354281,
+    "unfiltered": 0.002777372605038505
+   },
+   "Bwin (solo 1X2)|0.03": {
+    "bets": 64,
+    "meanEdge": 0.07174981033083352,
+    "meanOdds": 11.712187499999999,
+    "clv": -0.0059885924458524045,
+    "clvCi95": [
+     -0.04829151504408067,
+     0.035660001095074
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.484375,
+    "roi": 0.025781249999999978,
+    "roiCi95": [
+     -0.7397451636904763,
+     1.10001953125
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": null,
+    "unfiltered": -0.007368165957863876
+   },
+   "Bwin (solo 1X2)|0.05": {
+    "bets": 33,
+    "meanEdge": 0.10263699166000231,
+    "meanOdds": 15.484848484848484,
+    "clv": -0.01658230652984963,
+    "clvCi95": [
+     -0.0834267293215125,
+     0.06013264007459465
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.36363636363636365,
+    "roi": -0.007575757575757576,
+    "roiCi95": [
+     -1,
+     1.7727272727272727
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": null,
+    "unfiltered": -0.01655503225746715
+   },
+   "Altri soft (solo 1X2)|0.00": {
+    "bets": 2557,
+    "meanEdge": 0.03602256983398382,
+    "meanOdds": 7.162944857254596,
+    "clv": 0.016228503611151447,
+    "clvCi95": [
+     0.009083799127538972,
+     0.02380904721940272
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.5741102854908096,
+    "roi": -0.14982010168165819,
+    "roiCi95": [
+     -0.25061558695345304,
+     -0.036815846448708126
+    ],
+    "roiVerdict": "negativo",
+    "top10ShareOfClv": 0.18305941457352218,
+    "unfiltered": 0.016495776131531845
+   },
+   "Altri soft (solo 1X2)|0.01": {
+    "bets": 1771,
+    "meanEdge": 0.050051862005766945,
+    "meanOdds": 8.119808018068888,
+    "clv": 0.023185904349870286,
+    "clvCi95": [
+     0.013819454911084326,
+     0.032825276807293
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.5934500282326369,
+    "roi": -0.15603613777526823,
+    "roiCi95": [
+     -0.2997919771448767,
+     0.0003591504453922063
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.18499443857865186,
+    "unfiltered": 0.023409982471232018
+   },
+   "Altri soft (solo 1X2)|0.02": {
+    "bets": 1282,
+    "meanEdge": 0.06354505350520807,
+    "meanOdds": 9.102090483619344,
+    "clv": 0.028031385432296954,
+    "clvCi95": [
+     0.015178993131391434,
+     0.040144022147037314
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.5834633385335414,
+    "roi": -0.17460218408736347,
+    "roiCi95": [
+     -0.34004315015887043,
+     0.012526465235085932
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.2113823323348562,
+    "unfiltered": 0.028617261108870144
+   },
+   "Altri soft (solo 1X2)|0.03": {
+    "bets": 937,
+    "meanEdge": 0.07779001662361013,
+    "meanOdds": 10.113884738527213,
+    "clv": 0.0343677364977725,
+    "clvCi95": [
+     0.020331932498444977,
+     0.04881799294678937
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.5944503735325507,
+    "roi": -0.18703308431163287,
+    "roiCi95": [
+     -0.3887432146592389,
+     0.038661063261063076
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.23589066400434802,
+    "unfiltered": 0.03453823178598129
+   },
+   "Altri soft (solo 1X2)|0.05": {
+    "bets": 582,
+    "meanEdge": 0.10184589627375465,
+    "meanOdds": 11.74704467353952,
+    "clv": 0.0391592708378114,
+    "clvCi95": [
+     0.0186661949065944,
+     0.059174330086472694
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.5652920962199313,
+    "roi": -0.297680412371134,
+    "roiCi95": [
+     -0.5339440543237032,
+     -0.04821302848312546
+    ],
+    "roiVerdict": "negativo",
+    "top10ShareOfClv": 0.28504079495064066,
+    "unfiltered": 0.0382164438497767
+   },
+   "Migliore quota (Max, non giocabile)|0.00": {
+    "bets": 6551,
+    "meanEdge": 0.02743071991317651,
+    "meanOdds": 5.085469393985652,
+    "clv": 0.023898451865739825,
+    "clvCi95": [
+     0.020815867843520533,
+     0.026879716666744154
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.6254007021828728,
+    "roi": -0.04832392001221187,
+    "roiCi95": [
+     -0.0961861590533806,
+     0.00030884607700658594
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.05346105469065562,
+    "unfiltered": 0.025075230425657877
+   },
+   "Migliore quota (Max, non giocabile)|0.01": {
+    "bets": 3879,
+    "meanEdge": 0.04330132971533718,
+    "meanOdds": 6.137148749677751,
+    "clv": 0.035107062911274474,
+    "clvCi95": [
+     0.030777695648174598,
+     0.03935942161457928
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.665635473060067,
+    "roi": -0.053872131992781645,
+    "roiCi95": [
+     -0.12017483115443416,
+     0.011436931296952696
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.06146114023338559,
+    "unfiltered": 0.03694579001883678
+   },
+   "Migliore quota (Max, non giocabile)|0.02": {
+    "bets": 2467,
+    "meanEdge": 0.05982026806024134,
+    "meanOdds": 7.18250101337657,
+    "clv": 0.04539564686685893,
+    "clvCi95": [
+     0.03939304712495935,
+     0.05120513625890684
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.6830158086745034,
+    "roi": -0.06655046615322255,
+    "roiCi95": [
+     -0.1598493596540836,
+     0.02732703496696417
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.07473628941127004,
+    "unfiltered": 0.04891743012371516
+   },
+   "Migliore quota (Max, non giocabile)|0.03": {
+    "bets": 1678,
+    "meanEdge": 0.07638632775773352,
+    "meanOdds": 8.295929678188319,
+    "clv": 0.05655930901119263,
+    "clvCi95": [
+     0.04874542725883915,
+     0.06506416126502931
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.6889153754469607,
+    "roi": -0.10341477949940403,
+    "roiCi95": [
+     -0.22186601075031498,
+     0.020518596213837274
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.08818989767016483,
+    "unfiltered": 0.061521755221918155
+   },
+   "Migliore quota (Max, non giocabile)|0.05": {
+    "bets": 903,
+    "meanEdge": 0.1089500128512375,
+    "meanOdds": 10.819922480620155,
+    "clv": 0.07637028520890984,
+    "clvCi95": [
+     0.06425560422491192,
+     0.08933160790462019
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.6821705426356589,
+    "roi": -0.1359468438538206,
+    "roiCi95": [
+     -0.31630197073685884,
+     0.053344077076540375
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.12136758976063193,
+    "unfiltered": 0.08380384020407496
+   }
+  },
+  "detail": {
+   "Bet365|0.02": {
+    "league": {
+     "Bundesliga": {
+      "bets": 72,
+      "meanEdge": 0.06752471121208897,
+      "meanOdds": 7.412916666666667,
+      "clv": 0.04194898459898903,
+      "clvCi95": [
+       0.015378184094503422,
+       0.06798002929728546
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.7361111111111112,
+      "roi": 0.23541666666666666,
+      "roiCi95": [
+       -0.5225543478260869,
+       1.2621750095165587
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 0.8068510034994458
+     },
+     "La Liga": {
+      "bets": 72,
+      "meanEdge": 0.05768056836662575,
+      "meanOdds": 7.912499999999999,
+      "clv": 0.017063709751641218,
+      "clvCi95": [
+       -0.024383651402927708,
+       0.06706631546102866
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.4722222222222222,
+      "roi": -0.28194444444444444,
+      "roiCi95": [
+       -0.7060742739007664,
+       0.2076207386363634
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 2.6271202931147073
+     },
+     "Ligue 1": {
+      "bets": 55,
+      "meanEdge": 0.053411287771467156,
+      "meanOdds": 7.098727272727273,
+      "clv": 0.014927901726143717,
+      "clvCi95": [
+       -0.02009280718387555,
+       0.04986824608408825
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.6727272727272727,
+      "roi": 0.06872727272727275,
+      "roiCi95": [
+       -0.4713614448051948,
+       0.7283189655172411
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 2.4977548211806955
+     },
+     "Premier League": {
+      "bets": 63,
+      "meanEdge": 0.06677531110150611,
+      "meanOdds": 9.028253968253967,
+      "clv": 0.008064622966074636,
+      "clvCi95": [
+       -0.024240565978515635,
+       0.039906643963383996
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.49206349206349204,
+      "roi": -0.030158730158730156,
+      "roiCi95": [
+       -0.5579246411483253,
+       0.5695250706214687
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 4.171767618705813
+     },
+     "Serie A": {
+      "bets": 59,
+      "meanEdge": 0.05711387788467448,
+      "meanOdds": 8.422033898305084,
+      "clv": 0.0510063587685621,
+      "clvCi95": [
+       0.011721387009262237,
+       0.0925519043285427
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.6610169491525424,
+      "roi": -0.5067796610169492,
+      "roiCi95": [
+       -0.8555601092896175,
+       -0.10866981907894792
+      ],
+      "roiVerdict": "negativo",
+      "top10ShareOfClv": 0.9255192634184695
+     }
+    },
+    "season": {
+     "2022/2023": {
+      "bets": 93,
+      "meanEdge": 0.06035023546681997,
+      "meanOdds": 7.854408602150538,
+      "clv": 0.04604789804656373,
+      "clvCi95": [
+       0.016541809588372373,
+       0.0759222228646691
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.6774193548387096,
+      "roi": 0.2247311827956989,
+      "roiCi95": [
+       -0.3332431402439024,
+       0.8586802008852565
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 0.7046880137862246
+     },
+     "2023/2024": {
+      "bets": 95,
+      "meanEdge": 0.06045367374867759,
+      "meanOdds": 7.986421052631579,
+      "clv": 0.0077406353036132995,
+      "clvCi95": [
+       -0.016839029495849714,
+       0.03383333861483892
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5263157894736842,
+      "roi": -0.328421052631579,
+      "roiCi95": [
+       -0.6515655723314606,
+       0.009033863492731584
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 3.2522339413297567
+     },
+     "2024/2025": {
+      "bets": 82,
+      "meanEdge": 0.05640253450005036,
+      "meanOdds": 8.185487804878049,
+      "clv": 0.029407078402972183,
+      "clvCi95": [
+       -0.007569690683831448,
+       0.07289929989440347
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.6341463414634146,
+      "roi": 0.04975609756097561,
+      "roiCi95": [
+       -0.539253164556962,
+       0.8823664068036853
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 1.4216256621739334
+     },
+     "2025/2026": {
+      "bets": 51,
+      "meanEdge": 0.06957422780678578,
+      "meanOdds": 7.826666666666667,
+      "clv": 0.02270979806223016,
+      "clvCi95": [
+       -0.010870446231816318,
+       0.058957364468398506
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5686274509803921,
+      "roi": -0.49313725490196075,
+      "roiCi95": [
+       -0.8733295587375803,
+       0.04697763480392101
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 1.6052264503834701
+     }
+    },
+    "market": {
+     "1X2": {
+      "bets": 275,
+      "meanEdge": 0.054820522040527064,
+      "meanOdds": 8.679127272727273,
+      "clv": 0.016313076203225772,
+      "clvCi95": [
+       -0.0024261409343325074,
+       0.035305041899871534
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5636363636363636,
+      "roi": -0.11207272727272727,
+      "roiCi95": [
+       -0.42382579650565255,
+       0.23187523913453506
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 0.9343065905214105
+     },
+     "O/U 2,5": {
+      "bets": 46,
+      "meanEdge": 0.09681132153356284,
+      "meanOdds": 3.756086956521739,
+      "clv": 0.08915867492400131,
+      "clvCi95": [
+       0.05991232190694181,
+       0.11725845303260761
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.8478260869565217,
+      "roi": -0.011956521739130432,
+      "roiCi95": [
+       -0.4468351063829787,
+       0.5078055555555554
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 0.5526834669559471
+     }
+    },
+    "leaveOneLeagueOut": {
+     "Bundesliga": 0.022357703258088106,
+     "La Liga": 0.029553445382622407,
+     "Ligue 1": 0.02919684363704227,
+     "Premier League": 0.03131520835476142,
+     "Serie A": 0.021290152042160244
+    },
+    "oddsBand": {
+     "<2": {
+      "bets": 0,
+      "note": "meno di 20 giocate"
+     },
+     "2-3": {
+      "bets": 3,
+      "note": "meno di 20 giocate"
+     },
+     "3-5": {
+      "bets": 85,
+      "meanEdge": 0.0679086236219077,
+      "meanOdds": 3.9154117647058824,
+      "clv": 0.04744227784565346,
+      "clvCi95": [
+       0.02787618980798562,
+       0.06766504617157922
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.6941176470588235,
+      "roi": 0.08388235294117648,
+      "roiCi95": [
+       -0.26562940917107575,
+       0.44764535561601243
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 0.5620998274054774
+     },
+     ">=5": {
+      "bets": 233,
+      "meanEdge": 0.058638104416643924,
+      "meanOdds": 9.524678111587983,
+      "clv": 0.019033962831413148,
+      "clvCi95": [
+       -0.00224627732257871,
+       0.041059824225542316
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5665236051502146,
+      "roi": -0.15236051502145923,
+      "roiCi95": [
+       -0.5,
+       0.2510423344017094
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 0.9450892714765141
+     }
+    }
+   },
+   "Bet365|0.03": {
+    "league": {
+     "Bundesliga": {
+      "bets": 50,
+      "meanEdge": 0.08599525136265829,
+      "meanOdds": 8.0914,
+      "clv": 0.03569137468881563,
+      "clvCi95": [
+       0.003872130794021645,
+       0.06655118593393866
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.74,
+      "roi": 0.275,
+      "roiCi95": [
+       -0.8073474702380952,
+       1.6370491120976678
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 1.177856114489752
+     },
+     "La Liga": {
+      "bets": 54,
+      "meanEdge": 0.06893432858476266,
+      "meanOdds": 8.503703703703703,
+      "clv": 0.023882846442740302,
+      "clvCi95": [
+       -0.027928473038812407,
+       0.08220515596130845
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5185185185185185,
+      "roi": -0.2944444444444444,
+      "roiCi95": [
+       -0.7906946707953064,
+       0.3460122807017542
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 2.3768869003376385
+     },
+     "Ligue 1": {
+      "bets": 36,
+      "meanEdge": 0.06810361091275939,
+      "meanOdds": 7.577222222222222,
+      "clv": 0.012138716145962979,
+      "clvCi95": [
+       -0.03759503203875358,
+       0.057956679289461965
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.6944444444444444,
+      "roi": 0.1411111111111111,
+      "roiCi95": [
+       -0.4926619634340223,
+       0.9014103896103886
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 3.875782099276914
+     },
+     "Premier League": {
+      "bets": 50,
+      "meanEdge": 0.07763692724599675,
+      "meanOdds": 9.496599999999999,
+      "clv": 0.032469726034898304,
+      "clvCi95": [
+       -0.00243820173767979,
+       0.06928711884027265
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.56,
+      "roi": 0,
+      "roiCi95": [
+       -0.6250589622641509,
+       0.7269497863247858
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 1.3055577822733828
+     },
+     "Serie A": {
+      "bets": 42,
+      "meanEdge": 0.07003513442838469,
+      "meanOdds": 8.652380952380952,
+      "clv": 0.050002346364103646,
+      "clvCi95": [
+       0.010125794080379624,
+       0.09555119051008855
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.6666666666666666,
+      "roi": -0.3071428571428571,
+      "roiCi95": [
+       -0.7780540827147401,
+       0.24128880266075176
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 1.1013505943800685
+     }
+    },
+    "season": {
+     "2022/2023": {
+      "bets": 65,
+      "meanEdge": 0.07541681548824604,
+      "meanOdds": 8.291692307692308,
+      "clv": 0.042986781223935296,
+      "clvCi95": [
+       0.00910672078308642,
+       0.07556198963776686
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.7230769230769231,
+      "roi": 0.3069230769230769,
+      "roiCi95": [
+       -0.44265353089533416,
+       1.1349460565476188
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 0.9318051478513537
+     },
+     "2023/2024": {
+      "bets": 69,
+      "meanEdge": 0.07341252627794635,
+      "meanOdds": 8.648985507246376,
+      "clv": 0.014338735558002696,
+      "clvCi95": [
+       -0.01578416744812453,
+       0.04422083544104419
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5362318840579711,
+      "roi": -0.386231884057971,
+      "roiCi95": [
+       -0.7573979908864954,
+       0.058136029411764434
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 2.3344487742684095
+     },
+     "2024/2025": {
+      "bets": 59,
+      "meanEdge": 0.06910076527776222,
+      "meanOdds": 8.667118644067797,
+      "clv": 0.04472091594115047,
+      "clvCi95": [
+       -0.005676153694003808,
+       0.09808549557536159
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.6779661016949152,
+      "roi": 0.22847457627118645,
+      "roiCi95": [
+       -0.5882038793103449,
+       1.3757079545454534
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 1.2403539807089352
+     },
+     "2025/2026": {
+      "bets": 39,
+      "meanEdge": 0.08340425234767093,
+      "meanOdds": 8.40205128205128,
+      "clv": 0.020840346129611165,
+      "clvCi95": [
+       -0.021278754374284854,
+       0.0650406954421454
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5641025641025641,
+      "roi": -0.42948717948717946,
+      "roiCi95": [
+       -0.9047619047619048,
+       0.2643749999999995
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 2.031387703068122
+     }
+    },
+    "market": {
+     "1X2": {
+      "bets": 191,
+      "meanEdge": 0.06793312613239053,
+      "meanOdds": 9.52109947643979,
+      "clv": 0.016366220165436336,
+      "clvCi95": [
+       -0.004943721523902372,
+       0.03841341220421742
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5759162303664922,
+      "roi": -0.019476439790575912,
+      "roiCi95": [
+       -0.4037200854700854,
+       0.43091591507702126
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 1.2868287769239806
+     },
+     "O/U 2,5": {
+      "bets": 41,
+      "meanEdge": 0.10541563955060583,
+      "meanOdds": 3.8109756097560976,
+      "clv": 0.10021641514737446,
+      "clvCi95": [
+       0.06967206337703705,
+       0.12958914009706093
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.8780487804878049,
+      "roi": -0.1524390243902439,
+      "roiCi95": [
+       -0.6158536585365854,
+       0.3632366071428564
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 0.5516646935635783
+     }
+    },
+    "leaveOneLeagueOut": {
+     "Bundesliga": 0.029946441418680837,
+     "La Liga": 0.03339970429625122,
+     "Ligue 1": 0.03468279230298993,
+     "Premier League": 0.030831509730196587,
+     "Serie A": 0.02702485539657021
+    },
+    "oddsBand": {
+     "<2": {
+      "bets": 0,
+      "note": "meno di 20 giocate"
+     },
+     "2-3": {
+      "bets": 2,
+      "note": "meno di 20 giocate"
+     },
+     "3-5": {
+      "bets": 62,
+      "meanEdge": 0.08371914888233543,
+      "meanOdds": 3.966612903225806,
+      "clv": 0.06259232300939906,
+      "clvCi95": [
+       0.0362902246825837,
+       0.08890969742905977
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.7580645161290323,
+      "roi": 0.01258064516129034,
+      "roiCi95": [
+       -0.3964344262295082,
+       0.44974596774193515
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 0.5840972355978107
+     },
+     ">=5": {
+      "bets": 168,
+      "meanEdge": 0.07165864737360723,
+      "meanOdds": 10.261904761904763,
+      "clv": 0.019406152926337124,
+      "clvCi95": [
+       -0.006633612922058063,
+       0.044672490140443
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5773809523809523,
+      "roi": -0.052083333333333336,
+      "roiCi95": [
+       -0.4925958351154833,
+       0.47703220858895684
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 1.233825635965891
+     }
+    }
+   },
+   "Bwin (solo 1X2)|0.02": {
+    "league": {
+     "Bundesliga": {
+      "bets": 21,
+      "meanEdge": 0.07076799553379626,
+      "meanOdds": 13.726190476190476,
+      "clv": 0.02338660586597161,
+      "clvCi95": [
+       -0.06164759184680928,
+       0.11788268652990286
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5714285714285714,
+      "roi": 0.9761904761904762,
+      "roiCi95": [
+       -1,
+       4.190476190476191
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 3.5872500810467747
+     },
+     "La Liga": {
+      "bets": 20,
+      "meanEdge": 0.06331799798797563,
+      "meanOdds": 8.2175,
+      "clv": -0.05245725140586911,
+      "clvCi95": [
+       -0.08636776998006493,
+       -0.01340851355285222
+      ],
+      "clvVerdict": "negativo",
+      "shareClvPositive": 0.25,
+      "roi": -0.34249999999999997,
+      "roiCi95": [
+       -1,
+       0.8138888888888888
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": null
+     },
+     "Ligue 1": {
+      "bets": 14,
+      "note": "meno di 20 giocate"
+     },
+     "Premier League": {
+      "bets": 20,
+      "meanEdge": 0.06463007324733061,
+      "meanOdds": 11.727500000000001,
+      "clv": 0.063777327599166,
+      "clvCi95": [
+       0.007796814095840331,
+       0.12245196820696241
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.75,
+      "roi": 0.22750000000000004,
+      "roiCi95": [
+       -0.7894736842105263,
+       1.4900714285714283
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 1.2226979055837695
+     },
+     "Serie A": {
+      "bets": 16,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "season": {
+     "2022/2023": {
+      "bets": 35,
+      "meanEdge": 0.053154952070170444,
+      "meanOdds": 11.708571428571426,
+      "clv": 0.02683949355829011,
+      "clvCi95": [
+       -0.030257172375564616,
+       0.08396758357401822
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5714285714285714,
+      "roi": 0.23142857142857143,
+      "roiCi95": [
+       -0.695735294117647,
+       1.3919327731092395
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 2.5792800251207244
+     },
+     "2023/2024": {
+      "bets": 29,
+      "meanEdge": 0.06183024017222241,
+      "meanOdds": 10.02,
+      "clv": 0.008396404389303183,
+      "clvCi95": [
+       -0.048189121208653,
+       0.07113677943323221
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5172413793103449,
+      "roi": 0.6051724137931035,
+      "roiCi95": [
+       -0.8346206896551724,
+       2.7716140109890097
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 6.8248926642567325
+     },
+     "2024/2025": {
+      "bets": 8,
+      "note": "meno di 20 giocate"
+     },
+     "2025/2026": {
+      "bets": 19,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "market": {
+     "1X2": {
+      "bets": 91,
+      "meanEdge": 0.05783929656202501,
+      "meanOdds": 10.035494505494505,
+      "clv": 0.003226613321382787,
+      "clvCi95": [
+       -0.028350328812900605,
+       0.03646965313968627
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5274725274725275,
+      "roi": 0.0653846153846154,
+      "roiCi95": [
+       -0.546679775280899,
+       0.8870569098240462
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 9.967446176354281
+     }
+    },
+    "leaveOneLeagueOut": {
+     "Bundesliga": -0.0028213844419938605,
+     "La Liga": 0.018912209019200227,
+     "Ligue 1": 0.0036822150682122097,
+     "Premier League": -0.013829925911795582,
+     "Serie A": 0.009701486653931134
+    },
+    "oddsBand": {
+     "<2": {
+      "bets": 0,
+      "note": "meno di 20 giocate"
+     },
+     "2-3": {
+      "bets": 0,
+      "note": "meno di 20 giocate"
+     },
+     "3-5": {
+      "bets": 21,
+      "meanEdge": 0.030696324792580443,
+      "meanOdds": 3.7133333333333334,
+      "clv": -0.0025372028747649884,
+      "clvCi95": [
+       -0.034699939187021016,
+       0.030442413754742274
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5238095238095238,
+      "roi": 0.10476190476190464,
+      "roiCi95": [
+       -0.6194047619047619,
+       0.9526190476190461
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": null
+     },
+     ">=5": {
+      "bets": 70,
+      "meanEdge": 0.06598218809285838,
+      "meanOdds": 11.932142857142857,
+      "clv": 0.00495575818022712,
+      "clvCi95": [
+       -0.03443335148021165,
+       0.04901369505212643
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5285714285714286,
+      "roi": 0.05357142857142857,
+      "roiCi95": [
+       -0.7393141457440293,
+       1.0607362836438923
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 8.37028784769034
+     }
+    }
+   },
+   "Bwin (solo 1X2)|0.03": {
+    "league": {
+     "Bundesliga": {
+      "bets": 16,
+      "note": "meno di 20 giocate"
+     },
+     "La Liga": {
+      "bets": 17,
+      "note": "meno di 20 giocate"
+     },
+     "Ligue 1": {
+      "bets": 9,
+      "note": "meno di 20 giocate"
+     },
+     "Premier League": {
+      "bets": 16,
+      "note": "meno di 20 giocate"
+     },
+     "Serie A": {
+      "bets": 6,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "season": {
+     "2022/2023": {
+      "bets": 25,
+      "meanEdge": 0.06491485868057935,
+      "meanOdds": 13.995999999999999,
+      "clv": 0.01181223431187536,
+      "clvCi95": [
+       -0.05870398572036659,
+       0.08834164368855305
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.48,
+      "roi": -0.204,
+      "roiCi95": [
+       -1,
+       0.846
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 6.439119810067679
+     },
+     "2023/2024": {
+      "bets": 20,
+      "meanEdge": 0.07828895746676048,
+      "meanOdds": 12.1215,
+      "clv": 0.006722034169849483,
+      "clvCi95": [
+       -0.07529861825404119,
+       0.09742847263658402
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.55,
+      "roi": 1.0875,
+      "roiCi95": [
+       -1,
+       4.025227272727272
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 10.200431898549725
+     },
+     "2024/2025": {
+      "bets": 5,
+      "note": "meno di 20 giocate"
+     },
+     "2025/2026": {
+      "bets": 14,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "market": {
+     "1X2": {
+      "bets": 64,
+      "meanEdge": 0.07174981033083352,
+      "meanOdds": 11.712187499999999,
+      "clv": -0.0059885924458524045,
+      "clvCi95": [
+       -0.04829151504408067,
+       0.035660001095074
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.484375,
+      "roi": 0.025781249999999978,
+      "roiCi95": [
+       -0.7397451636904763,
+       1.10001953125
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": null
+     }
+    },
+    "leaveOneLeagueOut": {
+     "Bundesliga": -0.011633441717527527,
+     "La Liga": 0.011710631237747498,
+     "Ligue 1": -0.010850297668939439,
+     "Premier League": -0.026003407259580488,
+     "Serie A": 0.0055147549720777084
+    },
+    "oddsBand": {
+     "<2": {
+      "bets": 0,
+      "note": "meno di 20 giocate"
+     },
+     "2-3": {
+      "bets": 0,
+      "note": "meno di 20 giocate"
+     },
+     "3-5": {
+      "bets": 8,
+      "note": "meno di 20 giocate"
+     },
+     ">=5": {
+      "bets": 56,
+      "meanEdge": 0.07632639281060592,
+      "meanOdds": 12.830357142857142,
+      "clv": -0.005289667195354493,
+      "clvCi95": [
+       -0.051835156553078396,
+       0.043397677311760564
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.48214285714285715,
+      "roi": 0.04017857142857143,
+      "roiCi95": [
+       -0.8227272727272728,
+       1.177386363636363
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": null
+     }
+    }
+   }
+  }
+ },
+ "power": {
+  "scope": {
+   "marginMethod": "power",
+   "matches": 7082,
+   "candidatePrices": 130652,
+   "afterAnomalyFilter": 125859,
+   "excludedAnomalous": 4793,
+   "seasons": [
+    "2022/2023",
+    "2023/2024",
+    "2024/2025",
+    "2025/2026"
+   ],
+   "leagues": [
+    "Bundesliga",
+    "La Liga",
+    "Ligue 1",
+    "Premier League",
+    "Serie A"
+   ]
+  },
+  "byThreshold": {
+   "Bet365|0.00": {
+    "bets": 339,
+    "meanEdge": 0.016703641861257522,
+    "meanOdds": 4.032507374631268,
+    "clv": 0.005651230018396854,
+    "clvCi95": [
+     -0.003361396615948542,
+     0.014383702880027896
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.5427728613569321,
+    "roi": 0.05884955752212389,
+    "roiCi95": [
+     -0.1402496709535894,
+     0.2657103326389124
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 1.3996555939211102,
+    "unfiltered": 0.005776208670084788
+   },
+   "Bet365|0.01": {
+    "bets": 155,
+    "meanEdge": 0.03180654797266883,
+    "meanOdds": 5.125612903225806,
+    "clv": 0.00835678151027834,
+    "clvCi95": [
+     -0.007902309959437892,
+     0.023788050409726987
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.6064516129032258,
+    "roi": 0.17200000000000001,
+    "roiCi95": [
+     -0.17357843959731545,
+     0.5946290322580642
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 1.4619900859931096,
+    "unfiltered": 0.009052245729779916
+   },
+   "Bet365|0.02": {
+    "bets": 77,
+    "meanEdge": 0.049683078382816694,
+    "meanOdds": 5.863376623376623,
+    "clv": 0.011776260213945386,
+    "clvCi95": [
+     -0.013561991597476576,
+     0.036083601678553165
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.6363636363636364,
+    "roi": 0.12116883116883115,
+    "roiCi95": [
+     -0.35323611111111114,
+     0.6273583333333331
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 1.9026993743378604,
+    "unfiltered": 0.011776260213945386
+   },
+   "Bet365|0.03": {
+    "bets": 52,
+    "meanEdge": 0.06192453519941733,
+    "meanOdds": 5.890961538461538,
+    "clv": 0.038046526066964084,
+    "clvCi95": [
+     0.00680531167228794,
+     0.0669424627831591
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.7115384615384616,
+    "roi": 0.34288461538461534,
+    "roiCi95": [
+     -0.2903985849056604,
+     1.0951860282574564
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.8642415883483745,
+    "unfiltered": 0.038046526066964084
+   },
+   "Bet365|0.05": {
+    "bets": 21,
+    "meanEdge": 0.09472749653283484,
+    "meanOdds": 6.5666666666666655,
+    "clv": 0.09618550658097058,
+    "clvCi95": [
+     0.04485802388440686,
+     0.13705157439580418
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.8571428571428571,
+    "roi": 0.15476190476190477,
+    "roiCi95": [
+     -0.8181818181818182,
+     1.5227543290043288
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.8464097914649392,
+    "unfiltered": 0.09618550658097058
+   },
+   "Bwin (solo 1X2)|0.00": {
+    "bets": 319,
+    "meanEdge": 0.008624818689326273,
+    "meanOdds": 2.516175548589342,
+    "clv": 0.007753249128570393,
+    "clvCi95": [
+     0.0003413049310845527,
+     0.01504640484356802
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.5862068965517241,
+    "roi": 0.004576802507836982,
+    "roiCi95": [
+     -0.12057366771159875,
+     0.12646748574907302
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.7408281127609523,
+    "unfiltered": 0.008682751731584833
+   },
+   "Bwin (solo 1X2)|0.01": {
+    "bets": 104,
+    "meanEdge": 0.017990082998913748,
+    "meanOdds": 3.226057692307692,
+    "clv": 0.007909593515500534,
+    "clvCi95": [
+     -0.007260676615190725,
+     0.023122013071061702
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.6153846153846154,
+    "roi": -0.18249999999999997,
+    "roiCi95": [
+     -0.4117754245283019,
+     0.045054245283018594
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 1.6096363305334147,
+    "unfiltered": 0.007768049397998361
+   },
+   "Bwin (solo 1X2)|0.02": {
+    "bets": 27,
+    "meanEdge": 0.030332400677315033,
+    "meanOdds": 3.974444444444444,
+    "clv": 0.017322980488477215,
+    "clvCi95": [
+     -0.01320963938463394,
+     0.04686656059764971
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.6666666666666666,
+    "roi": -0.04444444444444443,
+    "roiCi95": [
+     -0.4819537037037037,
+     0.4563611111111107
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 1.6844819228271433,
+    "unfiltered": 0.017244359643817434
+   },
+   "Bwin (solo 1X2)|0.03": {
+    "bets": 6,
+    "note": "meno di 20 giocate",
+    "unfiltered": null
+   },
+   "Bwin (solo 1X2)|0.05": {
+    "bets": 3,
+    "note": "meno di 20 giocate",
+    "unfiltered": null
+   },
+   "Altri soft (solo 1X2)|0.00": {
+    "bets": 1793,
+    "meanEdge": 0.01617960169115039,
+    "meanOdds": 3.92292805354155,
+    "clv": 0.008985189423145395,
+    "clvCi95": [
+     0.0026454621454382768,
+     0.015264250905451202
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.5727830451756832,
+    "roi": -0.03998326826547685,
+    "roiCi95": [
+     -0.11873495040829601,
+     0.03866377302854615
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.3402069791394551,
+    "unfiltered": 0.009221386399143314
+   },
+   "Altri soft (solo 1X2)|0.01": {
+    "bets": 881,
+    "meanEdge": 0.028438453596766323,
+    "meanOdds": 5.1511123723041985,
+    "clv": 0.014683413027079354,
+    "clvCi95": [
+     0.00362032986912034,
+     0.02495729719119912
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.6152099886492622,
+    "roi": -0.0943927355278093,
+    "roiCi95": [
+     -0.21829414987607856,
+     0.043296866991539014
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.36991782771894965,
+    "unfiltered": 0.01513991067562585
+   },
+   "Altri soft (solo 1X2)|0.02": {
+    "bets": 427,
+    "meanEdge": 0.0435747722244242,
+    "meanOdds": 6.456744730679156,
+    "clv": 0.02142094525275817,
+    "clvCi95": [
+     0.004482314638890935,
+     0.03882512246381704
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.639344262295082,
+    "roi": -0.18351288056206091,
+    "roiCi95": [
+     -0.3512522108562944,
+     0.006457431457431083
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.4949391618557862,
+    "unfiltered": 0.02175704831547222
+   },
+   "Altri soft (solo 1X2)|0.03": {
+    "bets": 239,
+    "meanEdge": 0.0586369870714551,
+    "meanOdds": 7.774476987447699,
+    "clv": 0.03128530231804384,
+    "clvCi95": [
+     0.0070981733661213565,
+     0.05729609943919029
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.6359832635983264,
+    "roi": -0.25184100418410044,
+    "roiCi95": [
+     -0.49146620681660097,
+     -0.0009190909090909908
+    ],
+    "roiVerdict": "negativo",
+    "top10ShareOfClv": 0.5852825218288956,
+    "unfiltered": 0.03015517637616337
+   },
+   "Altri soft (solo 1X2)|0.05": {
+    "bets": 103,
+    "meanEdge": 0.0856367685962919,
+    "meanOdds": 10.449611650485437,
+    "clv": 0.052682519026518555,
+    "clvCi95": [
+     0.010209309316411081,
+     0.09803767410849995
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.6310679611650486,
+    "roi": -0.48019417475728154,
+    "roiCi95": [
+     -0.8176934623523189,
+     -0.05398726415094347
+    ],
+    "roiVerdict": "negativo",
+    "top10ShareOfClv": 0.7539849383196435,
+    "unfiltered": 0.04911018964374757
+   },
+   "Migliore quota (Max, non giocabile)|0.00": {
+    "bets": 5447,
+    "meanEdge": 0.014252467683609845,
+    "meanOdds": 3.313392693225629,
+    "clv": 0.014736936455419396,
+    "clvCi95": [
+     0.012656799717296878,
+     0.01688017013592352
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.6139159170185423,
+    "roi": 0.0068680007343491795,
+    "roiCi95": [
+     -0.0317586188066081,
+     0.04749002574763873
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.07876674565848263,
+    "unfiltered": 0.016439860528426584
+   },
+   "Migliore quota (Max, non giocabile)|0.01": {
+    "bets": 2410,
+    "meanEdge": 0.02675739380287942,
+    "meanOdds": 4.206887966804979,
+    "clv": 0.024915157409041242,
+    "clvCi95": [
+     0.021088071418139953,
+     0.028845222487065923
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.6759336099585063,
+    "roi": 0.007929460580912857,
+    "roiCi95": [
+     -0.05344022556390978,
+     0.07211574524098822
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.10118370054676727,
+    "unfiltered": 0.02682196424016733
+   },
+   "Migliore quota (Max, non giocabile)|0.02": {
+    "bets": 1109,
+    "meanEdge": 0.04145849997341146,
+    "meanOdds": 5.301009918845807,
+    "clv": 0.031163357594567148,
+    "clvCi95": [
+     0.02422656971262095,
+     0.038320089352979994
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.7051397655545536,
+    "roi": -0.053760144274120826,
+    "roiCi95": [
+     -0.14895000955097673,
+     0.05378060941043076
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.1713408385389007,
+    "unfiltered": 0.0365138182129649
+   },
+   "Migliore quota (Max, non giocabile)|0.03": {
+    "bets": 605,
+    "meanEdge": 0.05566283638943835,
+    "meanOdds": 6.317305785123967,
+    "clv": 0.036968898294406916,
+    "clvCi95": [
+     0.026510766807385018,
+     0.04810273171591252
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.7140495867768595,
+    "roi": -0.047702479338842974,
+    "roiCi95": [
+     -0.19593829060871157,
+     0.10682724443909081
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.22735280271416447,
+    "unfiltered": 0.046780274764219296
+   },
+   "Migliore quota (Max, non giocabile)|0.05": {
+    "bets": 217,
+    "meanEdge": 0.08726483206852016,
+    "meanOdds": 9.050783410138248,
+    "clv": 0.05408812168902097,
+    "clvCi95": [
+     0.034252197806367964,
+     0.07605171827998658
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.6728110599078341,
+    "roi": -0.14428571428571432,
+    "roiCi95": [
+     -0.4192453499429441,
+     0.1608104696940988
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.3647520593609415,
+    "unfiltered": 0.07322856353030853
+   }
+  },
+  "detail": {
+   "Bet365|0.02": {
+    "league": {
+     "Bundesliga": {
+      "bets": 21,
+      "meanEdge": 0.06911602344951852,
+      "meanOdds": 4.862857142857142,
+      "clv": 0.032118264686929826,
+      "clvCi95": [
+       -0.005137978523869969,
+       0.07271043384278304
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.7619047619047619,
+      "roi": -0.2976190476190476,
+      "roiCi95": [
+       -0.9078947368421053,
+       0.43757440476190435
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 1.8167739741675917
+     },
+     "La Liga": {
+      "bets": 18,
+      "note": "meno di 20 giocate"
+     },
+     "Ligue 1": {
+      "bets": 11,
+      "note": "meno di 20 giocate"
+     },
+     "Premier League": {
+      "bets": 12,
+      "note": "meno di 20 giocate"
+     },
+     "Serie A": {
+      "bets": 15,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "season": {
+     "2022/2023": {
+      "bets": 25,
+      "meanEdge": 0.05633767381358075,
+      "meanOdds": 6.314400000000001,
+      "clv": 0.06254545927015433,
+      "clvCi95": [
+       0.017237951126134004,
+       0.10210297649263786
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.84,
+      "roi": 0.7879999999999999,
+      "roiCi95": [
+       -0.27088541666666666,
+       1.968511538461536
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 0.9751187626221739
+     },
+     "2023/2024": {
+      "bets": 21,
+      "meanEdge": 0.04936285404812275,
+      "meanOdds": 5.658571428571428,
+      "clv": -0.00010522628003781893,
+      "clvCi95": [
+       -0.031122825275089833,
+       0.03622826124215773
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5714285714285714,
+      "roi": -0.07857142857142858,
+      "roiCi95": [
+       -0.8105263157894737,
+       1
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": null
+     },
+     "2024/2025": {
+      "bets": 17,
+      "note": "meno di 20 giocate"
+     },
+     "2025/2026": {
+      "bets": 14,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "market": {
+     "1X2": {
+      "bets": 60,
+      "meanEdge": 0.03670854559386939,
+      "meanOdds": 6.387166666666667,
+      "clv": -0.01179636190081046,
+      "clvCi95": [
+       -0.04631024441582822,
+       0.01974829108859408
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5333333333333333,
+      "roi": 0.23883333333333331,
+      "roiCi95": [
+       -0.29924675582627125,
+       0.8686055107526878
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": null
+     },
+     "O/U 2,5": {
+      "bets": 17,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "leaveOneLeagueOut": {
+     "Bundesliga": 0.004148008536576223,
+     "La Liga": 0.02222980367793663,
+     "Ligue 1": 0.005456958007057032,
+     "Premier League": 0.015745362656437927,
+     "Serie A": 0.011284410479264841
+    },
+    "oddsBand": {
+     "<2": {
+      "bets": 2,
+      "note": "meno di 20 giocate"
+     },
+     "2-3": {
+      "bets": 2,
+      "note": "meno di 20 giocate"
+     },
+     "3-5": {
+      "bets": 38,
+      "meanEdge": 0.058791977455015874,
+      "meanOdds": 3.9849999999999994,
+      "clv": 0.03870194366349541,
+      "clvCi95": [
+       0.012242494170088524,
+       0.06348894857721137
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.7631578947368421,
+      "roi": 0.10868421052631581,
+      "roiCi95": [
+       -0.4269464285714286,
+       0.6897861039794606
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 0.8782371756467329
+     },
+     ">=5": {
+      "bets": 35,
+      "meanEdge": 0.042060587115495776,
+      "meanOdds": 8.35,
+      "clv": -0.019061464170684567,
+      "clvCi95": [
+       -0.08214636502505071,
+       0.03571482248145463
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.4857142857142857,
+      "roi": 0.17857142857142858,
+      "roiCi95": [
+       -0.6838235294117647,
+       1.164345238095238
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": null
+     }
+    }
+   },
+   "Bet365|0.03": {
+    "league": {
+     "Bundesliga": {
+      "bets": 15,
+      "note": "meno di 20 giocate"
+     },
+     "La Liga": {
+      "bets": 9,
+      "note": "meno di 20 giocate"
+     },
+     "Ligue 1": {
+      "bets": 9,
+      "note": "meno di 20 giocate"
+     },
+     "Premier League": {
+      "bets": 8,
+      "note": "meno di 20 giocate"
+     },
+     "Serie A": {
+      "bets": 11,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "season": {
+     "2022/2023": {
+      "bets": 18,
+      "note": "meno di 20 giocate"
+     },
+     "2023/2024": {
+      "bets": 15,
+      "note": "meno di 20 giocate"
+     },
+     "2024/2025": {
+      "bets": 10,
+      "note": "meno di 20 giocate"
+     },
+     "2025/2026": {
+      "bets": 9,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "market": {
+     "1X2": {
+      "bets": 35,
+      "meanEdge": 0.045628329443570856,
+      "meanOdds": 6.802285714285714,
+      "clv": 0.010396160141706,
+      "clvCi95": [
+       -0.028962436219904252,
+       0.04868629875057269
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5714285714285714,
+      "roi": 0.6522857142857142,
+      "roiCi95": [
+       -0.21453728070175437,
+       1.5886116310160423
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 3.643846330845083
+     },
+     "O/U 2,5": {
+      "bets": 17,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "leaveOneLeagueOut": {
+     "Bundesliga": 0.026534720856362992,
+     "La Liga": 0.043309406393747335,
+     "Ligue 1": 0.036441437522524,
+     "Premier League": 0.047626352133700874,
+     "Serie A": 0.03431821873074617
+    },
+    "oddsBand": {
+     "<2": {
+      "bets": 0,
+      "note": "meno di 20 giocate"
+     },
+     "2-3": {
+      "bets": 2,
+      "note": "meno di 20 giocate"
+     },
+     "3-5": {
+      "bets": 25,
+      "meanEdge": 0.0769858498683034,
+      "meanOdds": 4.0492,
+      "clv": 0.06084402452836955,
+      "clvCi95": [
+       0.02702614325838714,
+       0.0921375554448819
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.88,
+      "roi": 0.1432,
+      "roiCi95": [
+       -0.518,
+       0.9144462499999997
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 0.8491223034139185
+     },
+     ">=5": {
+      "bets": 25,
+      "meanEdge": 0.04898178244412809,
+      "meanOdds": 8.01,
+      "clv": 0.014411533224544852,
+      "clvCi95": [
+       -0.03844018863437041,
+       0.06147481149538756
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.52,
+      "roi": 0.65,
+      "roiCi95": [
+       -0.4166666666666667,
+       1.8558749999999995
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 3.5915554962094536
+     }
+    }
+   },
+   "Bwin (solo 1X2)|0.02": {
+    "league": {
+     "Bundesliga": {
+      "bets": 3,
+      "note": "meno di 20 giocate"
+     },
+     "La Liga": {
+      "bets": 7,
+      "note": "meno di 20 giocate"
+     },
+     "Ligue 1": {
+      "bets": 6,
+      "note": "meno di 20 giocate"
+     },
+     "Premier League": {
+      "bets": 6,
+      "note": "meno di 20 giocate"
+     },
+     "Serie A": {
+      "bets": 5,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "season": {
+     "2022/2023": {
+      "bets": 3,
+      "note": "meno di 20 giocate"
+     },
+     "2023/2024": {
+      "bets": 10,
+      "note": "meno di 20 giocate"
+     },
+     "2024/2025": {
+      "bets": 9,
+      "note": "meno di 20 giocate"
+     },
+     "2025/2026": {
+      "bets": 5,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "market": {
+     "1X2": {
+      "bets": 27,
+      "meanEdge": 0.030332400677315033,
+      "meanOdds": 3.974444444444444,
+      "clv": 0.017322980488477215,
+      "clvCi95": [
+       -0.01320963938463394,
+       0.04686656059764971
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.6666666666666666,
+      "roi": -0.04444444444444443,
+      "roiCi95": [
+       -0.4819537037037037,
+       0.4563611111111107
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 1.6844819228271433
+     }
+    },
+    "leaveOneLeagueOut": {
+     "Bundesliga": 0.015874419965837452,
+     "La Liga": 0.028863000529230236,
+     "Ligue 1": 0.023382010533991318,
+     "Premier League": 0.0008696562493347926,
+     "Serie A": 0.018334127297317596
+    },
+    "oddsBand": {
+     "<2": {
+      "bets": 9,
+      "note": "meno di 20 giocate"
+     },
+     "2-3": {
+      "bets": 3,
+      "note": "meno di 20 giocate"
+     },
+     "3-5": {
+      "bets": 12,
+      "note": "meno di 20 giocate"
+     },
+     ">=5": {
+      "bets": 3,
+      "note": "meno di 20 giocate"
+     }
+    }
+   },
+   "Bwin (solo 1X2)|0.03": {
+    "league": {
+     "Bundesliga": {
+      "bets": 1,
+      "note": "meno di 20 giocate"
+     },
+     "La Liga": {
+      "bets": 2,
+      "note": "meno di 20 giocate"
+     },
+     "Premier League": {
+      "bets": 2,
+      "note": "meno di 20 giocate"
+     },
+     "Serie A": {
+      "bets": 1,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "season": {
+     "2022/2023": {
+      "bets": 1,
+      "note": "meno di 20 giocate"
+     },
+     "2023/2024": {
+      "bets": 1,
+      "note": "meno di 20 giocate"
+     },
+     "2024/2025": {
+      "bets": 2,
+      "note": "meno di 20 giocate"
+     },
+     "2025/2026": {
+      "bets": 2,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "market": {
+     "1X2": {
+      "bets": 6,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "leaveOneLeagueOut": {
+     "Bundesliga": null,
+     "La Liga": null,
+     "Premier League": null,
+     "Serie A": null
+    },
+    "oddsBand": {
+     "<2": {
+      "bets": 0,
+      "note": "meno di 20 giocate"
+     },
+     "2-3": {
+      "bets": 0,
+      "note": "meno di 20 giocate"
+     },
+     "3-5": {
+      "bets": 3,
+      "note": "meno di 20 giocate"
+     },
+     ">=5": {
+      "bets": 3,
+      "note": "meno di 20 giocate"
+     }
+    }
+   }
+  }
+ },
+ "shin": {
+  "scope": {
+   "marginMethod": "shin",
+   "matches": 7082,
+   "candidatePrices": 130652,
+   "afterAnomalyFilter": 125859,
+   "excludedAnomalous": 4793,
+   "seasons": [
+    "2022/2023",
+    "2023/2024",
+    "2024/2025",
+    "2025/2026"
+   ],
+   "leagues": [
+    "Bundesliga",
+    "La Liga",
+    "Ligue 1",
+    "Premier League",
+    "Serie A"
+   ]
+  },
+  "byThreshold": {
+   "Bet365|0.00": {
+    "bets": 373,
+    "meanEdge": 0.020776032578365255,
+    "meanOdds": 4.901930294906166,
+    "clv": 0.002872569079166226,
+    "clvCi95": [
+     -0.007007816391875834,
+     0.012767306688959802
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.5630026809651475,
+    "roi": 0.03522788203753352,
+    "roiCi95": [
+     -0.1589810401774886,
+     0.24577274088061837
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 2.861079912250672,
+    "unfiltered": 0.003026359450276685
+   },
+   "Bet365|0.01": {
+    "bets": 190,
+    "meanEdge": 0.03706201421321246,
+    "meanOdds": 5.6655263157894735,
+    "clv": 0.014931133144146869,
+    "clvCi95": [
+     0.0003189656310724532,
+     0.031360091984065815
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.6157894736842106,
+    "roi": 0.15042105263157898,
+    "roiCi95": [
+     -0.18594254637206767,
+     0.5113900669642857
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.9673745371056662,
+    "unfiltered": 0.015577059984674761
+   },
+   "Bet365|0.02": {
+    "bets": 116,
+    "meanEdge": 0.051172271894317986,
+    "meanOdds": 6.4687931034482755,
+    "clv": 0.019303072090073935,
+    "clvCi95": [
+     -0.003092965812832936,
+     0.041657007003791276
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.6379310344827587,
+    "roi": 0.3933620689655173,
+    "roiCi95": [
+     -0.07832333876727218,
+     0.9239412678114722
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 1.0747131587912147,
+    "unfiltered": 0.019303072090073935
+   },
+   "Bet365|0.03": {
+    "bets": 74,
+    "meanEdge": 0.0665855528324115,
+    "meanOdds": 6.563243243243243,
+    "clv": 0.021434503443961795,
+    "clvCi95": [
+     -0.009205826791514484,
+     0.0504472133679438
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.6756756756756757,
+    "roi": 0.445,
+    "roiCi95": [
+     -0.1571594911937378,
+     1.16738387345679
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 1.349868743174785,
+    "unfiltered": 0.021434503443961795
+   },
+   "Bet365|0.05": {
+    "bets": 39,
+    "meanEdge": 0.09098587748703056,
+    "meanOdds": 6.651282051282051,
+    "clv": 0.03764781319911803,
+    "clvCi95": [
+     -0.003169495881940341,
+     0.07954866003397049
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.6923076923076923,
+    "roi": 0.3782051282051282,
+    "roiCi95": [
+     -0.4230769230769231,
+     1.3206081081081076
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 1.3459579926487166,
+    "unfiltered": 0.03764781319911803
+   },
+   "Bwin (solo 1X2)|0.00": {
+    "bets": 231,
+    "meanEdge": 0.01139723851263064,
+    "meanOdds": 3.4973593073593077,
+    "clv": 0.00393022180177381,
+    "clvCi95": [
+     -0.006275557413213528,
+     0.014343763418876799
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.5627705627705628,
+    "roi": 0.010909090909090917,
+    "roiCi95": [
+     -0.16808603133872024,
+     0.18219121004566205
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 2.114665806321826,
+    "unfiltered": 0.0040920320155248754
+   },
+   "Bwin (solo 1X2)|0.01": {
+    "bets": 96,
+    "meanEdge": 0.0219555973945617,
+    "meanOdds": 4.3957291666666665,
+    "clv": -0.003025953670600498,
+    "clvCi95": [
+     -0.02350158444377146,
+     0.016771433242180313
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.5833333333333334,
+    "roi": -0.06145833333333334,
+    "roiCi95": [
+     -0.3368085517473118,
+     0.22917219387755103
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": null,
+    "unfiltered": -0.0021235275327256714
+   },
+   "Bwin (solo 1X2)|0.02": {
+    "bets": 36,
+    "meanEdge": 0.0355181755970462,
+    "meanOdds": 6.298055555555556,
+    "clv": -0.025563513133554497,
+    "clvCi95": [
+     -0.07031644346236314,
+     0.014823357326804398
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.4444444444444444,
+    "roi": -0.4041666666666666,
+    "roiCi95": [
+     -0.8257142857142856,
+     0.10157142857142781
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": null,
+    "unfiltered": -0.021327180681743444
+   },
+   "Bwin (solo 1X2)|0.03": {
+    "bets": 15,
+    "note": "meno di 20 giocate",
+    "unfiltered": null
+   },
+   "Bwin (solo 1X2)|0.05": {
+    "bets": 4,
+    "note": "meno di 20 giocate",
+    "unfiltered": null
+   },
+   "Altri soft (solo 1X2)|0.00": {
+    "bets": 1687,
+    "meanEdge": 0.020355900208915083,
+    "meanOdds": 4.923301719027861,
+    "clv": 0.009816387235857496,
+    "clvCi95": [
+     0.0031833442766587682,
+     0.016804990848714643
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.5803200948429165,
+    "roi": -0.04490812092471843,
+    "roiCi95": [
+     -0.13781722685430434,
+     0.05306802618181206
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.3535299247119376,
+    "unfiltered": 0.00949187263478383
+   },
+   "Altri soft (solo 1X2)|0.01": {
+    "bets": 924,
+    "meanEdge": 0.0336656558420259,
+    "meanOdds": 6.100465367965368,
+    "clv": 0.014584504564197024,
+    "clvCi95": [
+     0.003681770378875267,
+     0.025782580307316467
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.6006493506493507,
+    "roi": -0.06183982683982684,
+    "roiCi95": [
+     -0.19944463566813275,
+     0.08396820261621372
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.4344394882729168,
+    "unfiltered": 0.014782346708378287
+   },
+   "Altri soft (solo 1X2)|0.02": {
+    "bets": 543,
+    "meanEdge": 0.047376295923379504,
+    "meanOdds": 7.398729281767956,
+    "clv": 0.015872873848875414,
+    "clvCi95": [
+     -0.0008013735462293636,
+     0.034032236760922076
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.585635359116022,
+    "roi": -0.11769797421731122,
+    "roiCi95": [
+     -0.30136855389136413,
+     0.09561516669604901
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.6792623623037815,
+    "unfiltered": 0.01797904343537538
+   },
+   "Altri soft (solo 1X2)|0.03": {
+    "bets": 352,
+    "meanEdge": 0.05983908286387511,
+    "meanOdds": 8.448409090909092,
+    "clv": 0.017423369465535025,
+    "clvCi95": [
+     -0.0066028637653591255,
+     0.04266708194576729
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.5852272727272727,
+    "roi": -0.33957386363636366,
+    "roiCi95": [
+     -0.5272621445877709,
+     -0.1158680199917844
+    ],
+    "roiVerdict": "negativo",
+    "top10ShareOfClv": 0.8513465960023516,
+    "unfiltered": 0.019607860884726512
+   },
+   "Altri soft (solo 1X2)|0.05": {
+    "bets": 150,
+    "meanEdge": 0.08854517486530081,
+    "meanOdds": 10.607800000000001,
+    "clv": 0.030634276053897444,
+    "clvCi95": [
+     -0.010796235029339792,
+     0.07432919465018414
+    ],
+    "clvVerdict": "non dimostrato",
+    "shareClvPositive": 0.5666666666666667,
+    "roi": -0.5150666666666666,
+    "roiCi95": [
+     -0.7920373296725645,
+     -0.1749949039500264
+    ],
+    "roiVerdict": "negativo",
+    "top10ShareOfClv": 1.0981455357609626,
+    "unfiltered": 0.03095801058413982
+   },
+   "Migliore quota (Max, non giocabile)|0.00": {
+    "bets": 5337,
+    "meanEdge": 0.0164525372678166,
+    "meanOdds": 3.896584223346449,
+    "clv": 0.015480580029337523,
+    "clvCi95": [
+     0.012912555250392595,
+     0.01821492058403227
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.6140153644369496,
+    "roi": -0.018802698145025293,
+    "roiCi95": [
+     -0.059852782759766424,
+     0.02470223444511383
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.08738091347441934,
+    "unfiltered": 0.01713443799126791
+   },
+   "Migliore quota (Max, non giocabile)|0.01": {
+    "bets": 2487,
+    "meanEdge": 0.030477194732501385,
+    "meanOdds": 5.013860072376357,
+    "clv": 0.025937105177913387,
+    "clvCi95": [
+     0.02135546171766741,
+     0.030462833623398123
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.669481302774427,
+    "roi": 0.012734217933252915,
+    "roiCi95": [
+     -0.057332387937041075,
+     0.08536514017436941
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.11088979334370795,
+    "unfiltered": 0.028627921899826096
+   },
+   "Migliore quota (Max, non giocabile)|0.02": {
+    "bets": 1320,
+    "meanEdge": 0.04476001504261583,
+    "meanOdds": 6.208909090909091,
+    "clv": 0.034059773556353506,
+    "clvCi95": [
+     0.027175896652378292,
+     0.041049863648232654
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.6946969696969697,
+    "roi": -0.046409090909090914,
+    "roiCi95": [
+     -0.15514787190747395,
+     0.061099412067169075
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.15449511978761454,
+    "unfiltered": 0.03977772023631879
+   },
+   "Migliore quota (Max, non giocabile)|0.03": {
+    "bets": 777,
+    "meanEdge": 0.05906221598634886,
+    "meanOdds": 7.260643500643501,
+    "clv": 0.03921023123579692,
+    "clvCi95": [
+     0.029007136412767396,
+     0.05054797214674155
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.694980694980695,
+    "roi": -0.11074646074646075,
+    "roiCi95": [
+     -0.24342702149454942,
+     0.03351715437241753
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.21228261310563482,
+    "unfiltered": 0.048517866310331344
+   },
+   "Migliore quota (Max, non giocabile)|0.05": {
+    "bets": 306,
+    "meanEdge": 0.09152317432408373,
+    "meanOdds": 9.684705882352942,
+    "clv": 0.05176146828496931,
+    "clvCi95": [
+     0.033471583238372696,
+     0.07138159955107196
+    ],
+    "clvVerdict": "positivo",
+    "shareClvPositive": 0.6470588235294118,
+    "roi": -0.16908496732026143,
+    "roiCi95": [
+     -0.4015372860245273,
+     0.0821721492873214
+    ],
+    "roiVerdict": "non dimostrato",
+    "top10ShareOfClv": 0.35603284198877083,
+    "unfiltered": 0.0694629194110008
+   }
+  },
+  "detail": {
+   "Bet365|0.02": {
+    "league": {
+     "Bundesliga": {
+      "bets": 27,
+      "meanEdge": 0.0724921362075855,
+      "meanOdds": 5.902592592592593,
+      "clv": 0.02633500998875656,
+      "clvCi95": [
+       -0.007815520368330655,
+       0.06679457381796354
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.6666666666666666,
+      "roi": 0.4537037037037037,
+      "roiCi95": [
+       -0.63,
+       1.9815134099616856
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 2.0843433939602973
+     },
+     "La Liga": {
+      "bets": 28,
+      "meanEdge": 0.036745324341318816,
+      "meanOdds": 6.873214285714285,
+      "clv": -0.021736488582434873,
+      "clvCi95": [
+       -0.07818050657648802,
+       0.03660534528493372
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.4642857142857143,
+      "roi": -0.04642857142857142,
+      "roiCi95": [
+       -0.7703853046594982,
+       0.9518518518518518
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": null
+     },
+     "Ligue 1": {
+      "bets": 21,
+      "meanEdge": 0.04535249064396206,
+      "meanOdds": 5.6085714285714285,
+      "clv": 0.04515397392177174,
+      "clvCi95": [
+       -0.003837227799840262,
+       0.09500830835085418
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.6666666666666666,
+      "roi": 0.6466666666666666,
+      "roiCi95": [
+       -0.3334375,
+       1.8079999999999998
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 1.3217522414771976
+     },
+     "Premier League": {
+      "bets": 20,
+      "meanEdge": 0.054802469275481415,
+      "meanOdds": 6.944,
+      "clv": 0.03447196604293058,
+      "clvCi95": [
+       -0.020037135943214247,
+       0.08803018198973253
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.75,
+      "roi": 0.875,
+      "roiCi95": [
+       -0.3625,
+       2.329161184210525
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 1.6982064687463412
+     },
+     "Serie A": {
+      "bets": 20,
+      "meanEdge": 0.04506875457731596,
+      "meanOdds": 7.095000000000001,
+      "clv": 0.02495299999222535,
+      "clvCi95": [
+       -0.0215213026328629,
+       0.06787803381687578
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.7,
+      "roi": 0.18,
+      "roiCi95": [
+       -0.6101666666666666,
+       1.1470728291316528
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 1.882359152865221
+     }
+    },
+    "season": {
+     "2022/2023": {
+      "bets": 38,
+      "meanEdge": 0.05632094661882894,
+      "meanOdds": 6.705526315789474,
+      "clv": 0.05694078419467363,
+      "clvCi95": [
+       0.020987383226569244,
+       0.09085201987448059
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.7368421052631579,
+      "roi": 0.9986842105263158,
+      "roiCi95": [
+       0.005945121951219521,
+       2.210448717948717
+      ],
+      "roiVerdict": "positivo",
+      "top10ShareOfClv": 0.8887645061752343
+     },
+     "2023/2024": {
+      "bets": 28,
+      "meanEdge": 0.05577833368311015,
+      "meanOdds": 6.449285714285714,
+      "clv": 0.014568257838270057,
+      "clvCi95": [
+       -0.020533681626120685,
+       0.058455325153989234
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5357142857142857,
+      "roi": -0.041071428571428585,
+      "roiCi95": [
+       -0.7794577205882353,
+       0.8634615384615384
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 3.634312157567438
+     },
+     "2024/2025": {
+      "bets": 30,
+      "meanEdge": 0.041132464693896864,
+      "meanOdds": 5.768666666666666,
+      "clv": -0.005042542429611367,
+      "clvCi95": [
+       -0.054172813676050834,
+       0.04192968306405828
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.6333333333333333,
+      "roi": 0.2859999999999999,
+      "roiCi95": [
+       -0.36075483870967745,
+       1.04905989583333
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": null
+     },
+     "2025/2026": {
+      "bets": 20,
+      "meanEdge": 0.05000101421406981,
+      "meanOdds": 7.096500000000001,
+      "clv": -0.009061419176612101,
+      "clvCi95": [
+       -0.0660579556881979,
+       0.046658936182073014
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.6,
+      "roi": 0.0125,
+      "roiCi95": [
+       -0.8333333333333334,
+       1.1752302631578935
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": null
+     }
+    },
+    "market": {
+     "1X2": {
+      "bets": 93,
+      "meanEdge": 0.0387907552168055,
+      "meanOdds": 7.084731182795699,
+      "clv": -0.0031939419506041306,
+      "clvCi95": [
+       -0.030478955975622248,
+       0.022523204995992006
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5591397849462365,
+      "roi": 0.48258064516129034,
+      "roiCi95": [
+       -0.07990193140193139,
+       1.115613313990973
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": null
+     },
+     "O/U 2,5": {
+      "bets": 23,
+      "meanEdge": 0.10123666541643371,
+      "meanOdds": 3.9782608695652173,
+      "clv": 0.11026925929803305,
+      "clvCi95": [
+       0.08002261733196676,
+       0.13921122516910373
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.9565217391304348,
+      "roi": 0.03260869565217391,
+      "roiCi95": [
+       -0.6521739130434783,
+       0.8068181818181818
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 0.6931498056809703
+     }
+    },
+    "leaveOneLeagueOut": {
+     "Bundesliga": 0.017169787559012904,
+     "La Liga": 0.03236111412223583,
+     "Ligue 1": 0.013588662211488097,
+     "Premier League": 0.01614288584989546,
+     "Serie A": 0.018126003777125716
+    },
+    "oddsBand": {
+     "<2": {
+      "bets": 1,
+      "note": "meno di 20 giocate"
+     },
+     "2-3": {
+      "bets": 2,
+      "note": "meno di 20 giocate"
+     },
+     "3-5": {
+      "bets": 49,
+      "meanEdge": 0.06368182014194759,
+      "meanOdds": 3.9751020408163265,
+      "clv": 0.05107670656007575,
+      "clvCi95": [
+       0.02542301423460362,
+       0.07601653067325048
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.7551020408163265,
+      "roi": 0.19653061224489798,
+      "roiCi95": [
+       -0.2931468750000001,
+       0.7435492788461537
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 0.7067639900613123
+     },
+     ">=5": {
+      "bets": 64,
+      "meanEdge": 0.04255175813125611,
+      "meanOdds": 8.578125,
+      "clv": -0.005965470826025089,
+      "clvCi95": [
+       -0.04387825672256282,
+       0.03132768855353761
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.53125,
+      "roi": 0.58203125,
+      "roiCi95": [
+       -0.15085445468509984,
+       1.4347115384615379
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": null
+     }
+    }
+   },
+   "Bet365|0.03": {
+    "league": {
+     "Bundesliga": {
+      "bets": 19,
+      "note": "meno di 20 giocate"
+     },
+     "La Liga": {
+      "bets": 17,
+      "note": "meno di 20 giocate"
+     },
+     "Ligue 1": {
+      "bets": 13,
+      "note": "meno di 20 giocate"
+     },
+     "Premier League": {
+      "bets": 12,
+      "note": "meno di 20 giocate"
+     },
+     "Serie A": {
+      "bets": 13,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "season": {
+     "2022/2023": {
+      "bets": 26,
+      "meanEdge": 0.07095429820360272,
+      "meanOdds": 6.994615384615385,
+      "clv": 0.07343352314466108,
+      "clvCi95": [
+       0.025137507478270357,
+       0.11651777237168959
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.8076923076923077,
+      "roi": 1.5750000000000002,
+      "roiCi95": [
+       0.20743541666666665,
+       3.1455338196286435
+      ],
+      "roiVerdict": "positivo",
+      "top10ShareOfClv": 0.9437445343853424
+     },
+     "2023/2024": {
+      "bets": 19,
+      "note": "meno di 20 giocate"
+     },
+     "2024/2025": {
+      "bets": 15,
+      "note": "meno di 20 giocate"
+     },
+     "2025/2026": {
+      "bets": 14,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "market": {
+     "1X2": {
+      "bets": 53,
+      "meanEdge": 0.05009554719025849,
+      "meanOdds": 7.578867924528302,
+      "clv": -0.016115658267322797,
+      "clvCi95": [
+       -0.05825399908988703,
+       0.023865843897436016
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.5660377358490566,
+      "roi": 0.640188679245283,
+      "roiCi95": [
+       -0.18984311224489797,
+       1.6138682019977795
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": null
+     },
+     "O/U 2,5": {
+      "bets": 21,
+      "meanEdge": 0.10820318611975008,
+      "meanOdds": 4,
+      "clv": 0.11620395919148957,
+      "clvCi95": [
+       0.08614983521963025,
+       0.147289031986441
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.9523809523809523,
+      "roi": -0.047619047619047616,
+      "roiCi95": [
+       -0.6521739130434783,
+       0.7142857142857143
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 0.7203924942450993
+     }
+    },
+    "leaveOneLeagueOut": {
+     "Bundesliga": 0.012298706879623854,
+     "La Liga": 0.03254252210579332,
+     "Ligue 1": 0.018938681731626324,
+     "Premier League": 0.023375982897870105,
+     "Serie A": 0.019814587798459158
+    },
+    "oddsBand": {
+     "<2": {
+      "bets": 0,
+      "note": "meno di 20 giocate"
+     },
+     "2-3": {
+      "bets": 2,
+      "note": "meno di 20 giocate"
+     },
+     "3-5": {
+      "bets": 32,
+      "meanEdge": 0.08443705274742441,
+      "meanOdds": 4.0493749999999995,
+      "clv": 0.0725748096801295,
+      "clvCi95": [
+       0.03895259649759768,
+       0.10635063210225978
+      ],
+      "clvVerdict": "positivo",
+      "shareClvPositive": 0.84375,
+      "roi": 0.24,
+      "roiCi95": [
+       -0.3947170231729055,
+       0.9269296874999996
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": 0.7569610188324619
+     },
+     ">=5": {
+      "bets": 40,
+      "meanEdge": 0.053871425935859654,
+      "meanOdds": 8.78125,
+      "clv": -0.020816372016071533,
+      "clvCi95": [
+       -0.07795138070142585,
+       0.031481477026297125
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.525,
+      "roi": 0.68125,
+      "roiCi95": [
+       -0.34868421052631576,
+       1.82927522172949
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": null
+     }
+    }
+   },
+   "Bwin (solo 1X2)|0.02": {
+    "league": {
+     "Bundesliga": {
+      "bets": 3,
+      "note": "meno di 20 giocate"
+     },
+     "La Liga": {
+      "bets": 12,
+      "note": "meno di 20 giocate"
+     },
+     "Ligue 1": {
+      "bets": 9,
+      "note": "meno di 20 giocate"
+     },
+     "Premier League": {
+      "bets": 7,
+      "note": "meno di 20 giocate"
+     },
+     "Serie A": {
+      "bets": 5,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "season": {
+     "2022/2023": {
+      "bets": 7,
+      "note": "meno di 20 giocate"
+     },
+     "2023/2024": {
+      "bets": 15,
+      "note": "meno di 20 giocate"
+     },
+     "2024/2025": {
+      "bets": 6,
+      "note": "meno di 20 giocate"
+     },
+     "2025/2026": {
+      "bets": 8,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "market": {
+     "1X2": {
+      "bets": 36,
+      "meanEdge": 0.0355181755970462,
+      "meanOdds": 6.298055555555556,
+      "clv": -0.025563513133554497,
+      "clvCi95": [
+       -0.07031644346236314,
+       0.014823357326804398
+      ],
+      "clvVerdict": "non dimostrato",
+      "shareClvPositive": 0.4444444444444444,
+      "roi": -0.4041666666666666,
+      "roiCi95": [
+       -0.8257142857142856,
+       0.10157142857142781
+      ],
+      "roiVerdict": "non dimostrato",
+      "top10ShareOfClv": null
+     }
+    },
+    "leaveOneLeagueOut": {
+     "Bundesliga": -0.014461095841012324,
+     "La Liga": -0.008198006709209038,
+     "Ligue 1": -0.03340758842675937,
+     "Premier League": -0.04346873067177675,
+     "Serie A": -0.027244499692045
+    },
+    "oddsBand": {
+     "<2": {
+      "bets": 1,
+      "note": "meno di 20 giocate"
+     },
+     "2-3": {
+      "bets": 2,
+      "note": "meno di 20 giocate"
+     },
+     "3-5": {
+      "bets": 16,
+      "note": "meno di 20 giocate"
+     },
+     ">=5": {
+      "bets": 17,
+      "note": "meno di 20 giocate"
+     }
+    }
+   },
+   "Bwin (solo 1X2)|0.03": {
+    "league": {
+     "Bundesliga": {
+      "bets": 1,
+      "note": "meno di 20 giocate"
+     },
+     "La Liga": {
+      "bets": 7,
+      "note": "meno di 20 giocate"
+     },
+     "Ligue 1": {
+      "bets": 3,
+      "note": "meno di 20 giocate"
+     },
+     "Premier League": {
+      "bets": 3,
+      "note": "meno di 20 giocate"
+     },
+     "Serie A": {
+      "bets": 1,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "season": {
+     "2022/2023": {
+      "bets": 2,
+      "note": "meno di 20 giocate"
+     },
+     "2023/2024": {
+      "bets": 5,
+      "note": "meno di 20 giocate"
+     },
+     "2024/2025": {
+      "bets": 2,
+      "note": "meno di 20 giocate"
+     },
+     "2025/2026": {
+      "bets": 6,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "market": {
+     "1X2": {
+      "bets": 15,
+      "note": "meno di 20 giocate"
+     }
+    },
+    "leaveOneLeagueOut": {
+     "Bundesliga": null,
+     "La Liga": null,
+     "Ligue 1": null,
+     "Premier League": null,
+     "Serie A": null
+    },
+    "oddsBand": {
+     "<2": {
+      "bets": 0,
+      "note": "meno di 20 giocate"
+     },
+     "2-3": {
+      "bets": 0,
+      "note": "meno di 20 giocate"
+     },
+     "3-5": {
+      "bets": 7,
+      "note": "meno di 20 giocate"
+     },
+     ">=5": {
+      "bets": 8,
+      "note": "meno di 20 giocate"
+     }
+    }
+   }
+  }
+ }
+}
