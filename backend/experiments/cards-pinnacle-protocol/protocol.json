@@ -1,0 +1,76 @@
+{
+  "protocolId": "cards-pinnacle-v1",
+  "frozenOn": "2026-12-10",
+  "frozenBeforeData": "No Pinnacle card price has been compared with an outcome or a model probability before this file. The 2026-12-09 coverage audit counted availability only.",
+  "population": {
+    "competitions": ["Serie A", "Premier League", "La Liga", "Bundesliga", "Ligue 1"],
+    "firstKickoff": "the first kickoff after the separate card-odds collection step is live and this protocol is committed",
+    "unit": "one match",
+    "outcome": "booking points = yellows + 2 x reds (backend/src/utils/dataHelpers.ts bookingPoints); a sending-off is 0 yellows + 1 red",
+    "exclusions": [
+      "no Pinnacle alternate_totals_cards quote with both Over and Under at the same line in the same capture",
+      "capture not strictly before kickoff",
+      "no Model A card prediction saved strictly before kickoff",
+      "booking points not available from the allowed sources",
+      "synthetic, model-completed or misattributed quotes",
+      "postponed or abandoned matches"
+    ]
+  },
+  "prices": {
+    "bookmaker": "pinnacle",
+    "market": "alternate_totals_cards",
+    "region": "eu",
+    "captures": {
+      "early": "the capture on the day before kickoff (decision price)",
+      "closing": "the last capture strictly before kickoff, used only if taken within 90 minutes of kickoff"
+    },
+    "marginRemoval": { "primary": "shin", "sensitivity": ["proportional", "power"] },
+    "lines": {
+      "primary": "per match, the line among 3.5, 4.5, 5.5, 6.5 whose early no-vig Over probability is closest to 0.5 (ties: lower line)",
+      "secondary": "every line in 3.5..6.5 quoted on both sides, reported descriptively with match-clustered intervals"
+    },
+    "semanticsCheck": "before any metric, compare the early Pinnacle main-line no-vig mean with observed booking points and with yellow+red card counts on the first 100 eligible matches; if the card-count definition fits better by more than 0.3 points, stop and report a market-definition mismatch to the user instead of scoring"
+  },
+  "model": {
+    "family": "Model A (corrected runtime), cards total over/under",
+    "version": "the corrected-runtime release in force when the first eligible match kicks off; its manifest sha256 is recorded in the analysis output, and a later runtime change starts a new protocol version",
+    "probability": "the model's calibrated P(Over line) saved before kickoff, without any market blending"
+  },
+  "metrics": {
+    "logLossVsMarket": "paired per-match difference LL(model) - LL(market no-vig) on the primary line at the early capture; mean with 95% interval from a block bootstrap on league x ISO-week blocks, 10000 replicates, seed 20261210",
+    "encompassing": "logistic regression of the Over outcome on logit(p_market_early) and logit(p_model) without intercept restrictions; standard errors clustered by league x ISO week; the test is beta_model > 0, one-sided",
+    "optimalBlendWeight": "w* minimising mean LL of (1-w) logit(p_market) + w logit(p_model) mapped back with the logistic, on a grid 0..1 step 0.01, with a block-bootstrap 95% interval",
+    "clv": {
+      "selection": "back the side where p_model x early Pinnacle price - 1 >= 0.03, at most one side per match on the primary line",
+      "value": "early price x closing Shin no-vig probability of the same side - 1",
+      "aggregation": "mean with block-bootstrap 95% interval; reported also by league"
+    },
+    "brier": "reported for the same pairs as a secondary metric"
+  },
+  "sampleSize": {
+    "minimumEligibleMatches": 1000,
+    "minimumWithClosing": 600,
+    "minimumPerLeague": 120,
+    "minimumLeaguesMeetingPerLeague": 4,
+    "minimumClvSelections": 150,
+    "interimLooks": "none on metrics; only eligibility counts may be inspected before the single analysis",
+    "analysisTrigger": "the first Nightly after all minimums are met; one analysis, never repeated on the same matches"
+  },
+  "successCriterion": {
+    "allRequired": [
+      "encompassing beta_model > 0 with one-sided p < 0.05",
+      "w* 95% interval excludes 0",
+      "blend at w* improves LL over the market alone: upper bound of the 95% interval of the paired difference < 0",
+      "the blend improves LL in at least 3 of the leagues meeting the per-league minimum",
+      "mean CLV > 0 with the 95% interval above 0 on at least 150 selections"
+    ],
+    "otherwise": "no exploitable information over Pinnacle: record the result in docs/FORMULARIO-scelte-scartate.md and do not use the model against card prices",
+    "onSuccess": "report to the user; no real staking, provider change or runtime change follows automatically"
+  },
+  "sensitivity": [
+    "proportional and power margin removal",
+    "closing instead of early price for the log-loss comparison",
+    "yellow+red card count outcome (if the semantics check is inconclusive)",
+    "excluding derby matches"
+  ]
+}

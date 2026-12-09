@@ -4,3 +4,6 @@
 # Preserve the release bytes used by research baseline and pipeline fingerprints.
 backend/src/research/frozen/**/*.js text eol=lf
 backend/src/research/frozen/**/*.d.ts text eol=lf
+
+# Frozen research protocols are verified by their exact bytes.
+backend/experiments/cards-pinnacle-protocol/protocol.json text eol=lf
