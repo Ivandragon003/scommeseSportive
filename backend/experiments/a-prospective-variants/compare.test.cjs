@@ -9,7 +9,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const controls = require('./frozen-controls.json');
-const release = require('./release-20261208.json');
+const release = require('./release-20261209.json');
 const now = Date.parse('2027-01-03T08:45:00Z');
 const forecastAt = '2027-01-03T08:00:00.000Z';
 const digest = ch => ch.repeat(64);

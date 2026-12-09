@@ -1,0 +1,56 @@
+--- a/models/value/EnhancedMarketAnalysis.ts
++++ b/models/value/EnhancedMarketAnalysis.ts
+@@ -7,6 +7,7 @@
+   AdaptiveEngineTuningProfile,
+   ValueAnalysisContext,
+ } from './ValueBettingEngine';
++import { applyGoalPlatt } from '../../services/ModelAGoalPlatt';
+ 
+ export interface FamilyCalibrationCurve {
+   points: Array<{ x: number; y: number }>;
+@@ -202,13 +203,14 @@
+     analysisContext,
+   } = params;
+ 
+-  const calibratedProbs = applyCalibrationToFlatProbabilities(
++  // Corrected A: frozen pooled Platt for goal outcomes, isotonic profile for every other market.
++  const calibratedProbs = applyGoalPlatt(flatProbabilities, applyCalibrationToFlatProbabilities(
+     flatProbabilities,
+     calibrationPoints,
+     nCalibrationObs,
+     engine,
+     calibrationByFamily
+-  );
++  ));
+   if (params.onFullCalibratedProbabilities) {
+     try { params.onFullCalibratedProbabilities({ ...calibratedProbs }); } catch { /* observer only */ }
+   }
+--- a/services/PredictionService.ts
++++ b/services/PredictionService.ts
+@@ -32,6 +32,7 @@
+   FamilyCalibrationCurve,
+ } from '../models/value/EnhancedMarketAnalysis';
+ import { learnBlendWeights, noVigProbability, BlendLearningSample } from './MarketBlendLearningService';
++import { goalPlattProbabilities } from './ModelAGoalPlatt';
+ import { computeLineupXgAdjustment, LineupXgAdjustment } from './LineupXgAdjustmentService';
+ import {
+   buildPromotedTeamPrior,
+@@ -1180,6 +1181,8 @@
+     // corregge il residuo dopo calibrazione, non anche il bias già corretto.
+     const blendSamples: BlendLearningSample[] = [];
+     if (Object.keys(historicalOdds).length > 0) {
++      // Live goal outcomes use the frozen Platt recipe: learn the market weight on the same probabilities.
++      const goalPlattByMatch = new Map(forecasts.map((forecast) => [forecast.match.matchId, goalPlattProbabilities(forecast.probabilities)]));
+       const groupsByMatch = new Map<string, ReturnType<ValueBettingEngine['buildMarketGroups']>>();
+       const priorCurves = new Map<number, { points: Array<{ x: number; y: number }>; byFamily: Record<string, FamilyCalibrationCurve>; n: number }>();
+       // Stable-sort once. Filtering original indices preserves the exact order
+@@ -1243,7 +1246,8 @@
+           await new Promise<void>((resolve) => setImmediate(resolve));
+         }
+         const familyCurve = prior.byFamily[sample.family];
+-        const calibratedProb = familyCurve
++        const goalPlatt = goalPlattByMatch.get(sample.matchId)?.[sample.selection];
++        const calibratedProb = goalPlatt !== undefined ? goalPlatt : familyCurve
+           ? this.engine.calibrate(sample.raw, familyCurve.points, familyCurve.nObservations)
+           : this.engine.calibrate(sample.raw, prior.points, prior.n);
+ 

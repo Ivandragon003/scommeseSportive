@@ -1,0 +1,62 @@
+{
+  "schema": "a-offline-variant-release-v1",
+  "eligibility": "technical_only",
+  "competitions": [
+    "Bundesliga",
+    "La Liga",
+    "Ligue 1",
+    "Premier League",
+    "Serie A"
+  ],
+  "correctedAppIdentities": [
+    {
+      "codeHash": "89317eee0fcff361a1fe13ec3bd19af6d1061d2b0623972d9a345a1713c68f41",
+      "configHash": "82e38842de8069748d4aef396dc3eebaa713690cad99dd41168a22686294873e"
+    }
+  ],
+  "parameterProducers": {
+    "verified-historical-fit-writer-4cc7089610-scheduler-798": {
+      "encoding": "effective",
+      "minScale": 1,
+      "maxScale": 1
+    },
+    "PredictionService.fitModelForCompetition.raw-v1": {
+      "encoding": "raw",
+      "minScale": 0.1,
+      "maxScale": 1
+    }
+  },
+  "goalTrainingMatches": 1427,
+  "trainingMembershipSha256": "7bd267ef933b512236d6799d6960ed77dafc28a9ebfde0d493dd5414a8b459f4",
+  "goalFitThroughExclusive": "2024-07-01T00:00:00.000Z",
+  "frozenRecipeSha256": {
+    "goals": "962f7367ed6b0daaab82797f34bf7d6a217d61dca0a06121d1b4599233b94fc2",
+    "shots": "2da080f00ac85a1e06b8b29b9bfdd4865ca8a9b825f6ed724768c50e201ba67c"
+  },
+  "sourceFilesSha256": {
+    "goalRecipe": "67d5ae9293d725e7cd51b37f0bf8bc67f555c6c2d8239825b3171df2861fba9c",
+    "nativeSamples": "27d5e2580a43843a1f7fcffdfebbc304ea8bbe42657bd6cfe01b476f466a5f21",
+    "shotRecipe": "7be68726adb61d71036971070839ac1e0e8f1aa3afdf482e2999065bc4e47e90",
+    "shotControl": "245f4508d12775ddc2e87cf72dd56dd8c92198f77ce0eb7308f4afe68c6e7f2d"
+  },
+  "nativeImplementationSha256": {
+    "models/value/ValueBettingEngine.js": "7e87b299b8e80bb1ceaad68cf3df09c2bb72f472446fb53462b6b54a72b24f35",
+    "models/value/EnhancedMarketAnalysis.js": "e7a33f28f93d9807827a2a9a4f0f5ca07278c632e072fd00d41222ab95c15a12",
+    "config/PredictionEngineConfig.js": "0a5f11c246914dab06010896e7dcb6b8f615a9395a2693a2e9fd1a78ce3bd337"
+  },
+  "filesSha256": {
+    "compare.cjs": "d6bb6d0482e4378b62f227931d22f237d9a51751eb13358561b5b6d02a376282",
+    "evaluate.py": "aadcc828e2eea36ca9ccf3d1803c8cc16f7115c565232dbe7e3479108c9f2dd9",
+    "frozen-controls.json": "a8f543f34183d834274893fa52675332798b6687ec794a5a527edf5110285aca",
+    "frozen-goals.json": "67d5ae9293d725e7cd51b37f0bf8bc67f555c6c2d8239825b3171df2861fba9c",
+    "frozen_goals.py": "fbd96c879d8095772c2c4dce8252b3a5bfd0d37ea74bb1ce2ebce6369850fc01",
+    "post-blend.cjs": "534c1a4970f0d9aea5929d1de10bd46790d3c6590df4dd459dfb110996d71cac",
+    "PROTOCOL.json": "fed3fe6a30a6602b5b64007a8509b40a7e78fafeffc19f2672e1943d502c57b7",
+    "../a-count-inputs/source.cjs": "3409de734327e438adf06acf76a424fb45abc7b54696806bd1bf35a18f66528c"
+  },
+  "pairedBuild": {
+    "schema": "model-a-paired-build-v1",
+    "incumbent": "c161aafa1ccb22199c4c57627d358e28e1d12332182dbaff1e7b5eaed6f69926",
+    "candidate": "c8ef4baacfc25bd41048d07987c7c41a49dbce8ca5e66a070b0f207348b19e69"
+  }
+}

@@ -83,6 +83,8 @@ Tiri, tiri in porta e cartellini hanno modelli statistici dedicati e controlli d
 
 La calibrazione usa replay cronologici e curve isotoniche, cioè correzioni monotone fra probabilità e frequenze osservate. I profili per famiglia richiedono campione sufficiente; esistono fallback e cache con controlli di compatibilità. Campione scarso o sconosciuto può ridurre la confidenza, senza implicare da solo un veto universale su tutte le giocate.
 
+Nel runtime A corretto (`npm run build:model-a`, attivo con `MODEL_A_HOME_ADVANTAGE_FIX_ENABLED`) i quindici esiti goal (1X2, Over/Under 0,5–4,5, BTTS) usano invece la ricetta Platt congelata per esito, stimata sulle cinque leghe insieme, con proiezione di coerenza; doppia chance e DNB derivano dall'1X2 calibrato. Gli altri mercati restano isotonici e il runtime precedente non cambia. Su 3.962 partite valutate con fit su stagioni diverse la log loss macro migliora di −0,0035 [−0,0053, −0,0017] rispetto all'isotonica, 5 leghe su 5. [Implementazione](../../backend/model-a-runtime/services/ModelAGoalPlatt.ts) · [Emendamento ed evidenza](../../backend/experiments/a-prospective-variants/EMENDAMENTO-20261209.md)
+
 La Nightly costruisce il servizio con `allowCalibrationRebuild:false`: rilegge
 la coorte e le quote storiche, richiede un profilo persistito con chiave esatta
 e su MISS/errore si astiene per A, senza rifare fit/calibrazione implicitamente.

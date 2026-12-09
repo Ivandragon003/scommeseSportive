@@ -1,0 +1,147 @@
+{
+  "schema": "a-corrected-calibration-shadow-v1",
+  "researchOnly": true,
+  "baselineIdentity": {
+    "modelFamily": "A",
+    "codeHash": "5d7e70da085ccf09ccc6918f4daa72c9987dd1465be519016a1d1c3830b170ae",
+    "configHash": "82e38842de8069748d4aef396dc3eebaa713690cad99dd41168a22686294873e",
+    "inputStage": "native_sporting_precalibration_single_scale_corrected",
+    "parameterContract": {
+      "schema": "model-a-legacy-home-advantage-attestation-v1",
+      "producerId": "FrozenNativeAdapter.fitSnapshotParameters.applyHomeAdvantageScale",
+      "homeAdvantageEncoding": "effective",
+      "scaleApplied": 0.5
+    }
+  },
+  "scoreKeys": [
+    "homeWin",
+    "draw",
+    "awayWin",
+    "over05",
+    "under05",
+    "over15",
+    "under15",
+    "over25",
+    "under25",
+    "over35",
+    "under35",
+    "over45",
+    "under45",
+    "btts",
+    "bttsNo"
+  ],
+  "projection": "1x2-normalize+pair-midpoint+totals-pava-v1",
+  "competitions": [
+    "Bundesliga",
+    "La Liga",
+    "Ligue 1",
+    "Premier League",
+    "Serie A"
+  ],
+  "fitThroughExclusive": "2024-07-01T00:00:00.000Z",
+  "trainingMembershipSha256": "7bd267ef933b512236d6799d6960ed77dafc28a9ebfde0d493dd5414a8b459f4",
+  "trainingMatches": 1427,
+  "source": {
+    "forecastsSha256": "f78df25a7edd952d97d560ddec5e8a07b91c691f54568f670a5931a73d2ab2f4",
+    "receiptSha256": "2a8d0f0fd13641f44bbe4f113e9f17e65f9bdd163dba15f6ff83324565d3128a",
+    "admittedSha256": "c7bd2af60b9dfeafce662117ba01fe36023df6b2ae6573eac846de4753cf2a78",
+    "membershipSha256": "9e735406dcdd200311a9f98b0cd30d214e4e7549b1f997e771511c8001a39a59",
+    "targetKeysSha256": "85ef972d69ef5af6db10c0f1567ba0aa89a0df88a1332131b2784a17abedd32d",
+    "baselineManifestSha256": "3838593aaaf769939c77f323b5a19d2e2f80bbb0c37c7a1e872265481f41cd9e",
+    "protocolSha256": "fed3fe6a30a6602b5b64007a8509b40a7e78fafeffc19f2672e1943d502c57b7",
+    "implementationSha256": {
+      "backend/dist/models/value/ValueBettingEngine.js": "7e87b299b8e80bb1ceaad68cf3df09c2bb72f472446fb53462b6b54a72b24f35",
+      "backend/dist/models/value/EnhancedMarketAnalysis.js": "e7a33f28f93d9807827a2a9a4f0f5ca07278c632e072fd00d41222ab95c15a12",
+      "backend/dist/config/PredictionEngineConfig.js": "0a5f11c246914dab06010896e7dcb6b8f615a9395a2693a2e9fd1a78ce3bd337",
+      "backend/dist/services/PredictionService.js": "a97629792478c6076de7f0864ec8ea06786efcdadedafe44616df2c659f334b4"
+    },
+    "nativeSamplesSha256": "27d5e2580a43843a1f7fcffdfebbc304ea8bbe42657bd6cfe01b476f466a5f21",
+    "applySha256": "fbd96c879d8095772c2c4dce8252b3a5bfd0d37ea74bb1ce2ebce6369850fc01"
+  },
+  "algorithm": "platt_pooled_selection",
+  "pooledSelection": {
+    "homeWin": {
+      "slope": 1.2480921481607106,
+      "intercept": 0.11814161120983831
+    },
+    "draw": {
+      "slope": 0.8795539629586121,
+      "intercept": -0.0376867958949387
+    },
+    "awayWin": {
+      "slope": 1.3666969566285627,
+      "intercept": 0.07048475643785244
+    },
+    "over05": {
+      "slope": 0.7760191074379479,
+      "intercept": 0.5698572306594174
+    },
+    "under05": {
+      "slope": 0.7760191074379442,
+      "intercept": -0.5698572306594273
+    },
+    "over15": {
+      "slope": 0.676749433864372,
+      "intercept": 0.33185937530598203
+    },
+    "under15": {
+      "slope": 0.6767494338643719,
+      "intercept": -0.33185937530598214
+    },
+    "over25": {
+      "slope": 0.7832674440196681,
+      "intercept": -0.05555076343926479
+    },
+    "under25": {
+      "slope": 0.7832674440196681,
+      "intercept": 0.0555507634392648
+    },
+    "over35": {
+      "slope": 0.872454379379003,
+      "intercept": -0.17423807488590914
+    },
+    "under35": {
+      "slope": 0.8724543793790032,
+      "intercept": 0.1742380748859091
+    },
+    "over45": {
+      "slope": 0.7795628843603706,
+      "intercept": -0.4440113030471867
+    },
+    "under45": {
+      "slope": 0.7795628843603709,
+      "intercept": 0.44401130304718617
+    },
+    "btts": {
+      "slope": 0.5297892070352466,
+      "intercept": 0.01739707131069974
+    },
+    "bttsNo": {
+      "slope": 0.5297892070352467,
+      "intercept": -0.017397071310699667
+    }
+  },
+  "gate": {
+    "passed": true,
+    "macroDeltaVsRawCI95": [
+      -0.0075025000535371275,
+      -0.0025992792044459705
+    ],
+    "macroDeltaVsIsotonicCI95": [
+      -0.00663840534628077,
+      -0.0019310238100216346
+    ],
+    "improvedLeaguesVsRaw": [
+      "Bundesliga",
+      "La Liga",
+      "Ligue 1",
+      "Premier League",
+      "Serie A"
+    ],
+    "improvedSeasonsVsRaw": [
+      "2024/2025",
+      "2025/2026"
+    ]
+  },
+  "recipeSha256": "962f7367ed6b0daaab82797f34bf7d6a217d61dca0a06121d1b4599233b94fc2"
+}
