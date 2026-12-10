@@ -1,12 +1,12 @@
 # Emendamento: intensità e livello dei cartellini nel runtime A corretto
 
-La release tecnica `release-20261210-cartellini.json` aggiunge alla build corretta la patch `model-a-runtime/patches/50-cards-intensity-level.patch` e il servizio `ModelACardsIntensity`. Resta `technical_only`. [Manifest corrente](release-20261210-cartellini.json), sha256 `7534aeb13c2caaf2020e0248d66d7b77c72a7a7e5186b1e33ec79178080bb178`.
+La release tecnica `release-20261210-cartellini.json` aggiunge alla build corretta la patch `model-a-runtime/patches/50-cards-intensity-level.patch` e il servizio `ModelACardsIntensity`. Resta `technical_only`. [Manifest corrente](release-20261210-cartellini.json), sha256 `a7220295fcd33ab61729688130e31e5f3a220182d8d714d55087fb2ff2af1a3d`.
 
 | Identità SHA-256 | Release mercato del 9 dicembre | Release cartellini del 10 dicembre |
 |---|---|---|
-| Build precedente | `348ea75d…` | `8fe81584216faef0fa6a67e8e8fb7e80cee7599efed2002a2b47ab0b1f9037e1` |
-| Build A corretta | `c3a6f9d1…` | `2eb16d781771b97cdc460513e360876ea9f7ee36d3c2e664bc09128443959f0f` |
-| Codice dell'app A corretta | `ef578810…` | `7facefcb4a838b30c9e65ad843934e2c1702a4561d2421c9ffb61183651fd54e` |
+| Build precedente | `348ea75d…` | `29241b3475d7a559d11d8e8eba292bdff8faba28422bf1bf1bd913d4588442eb` |
+| Build A corretta | `c3a6f9d1…` | `f9cfad8905f550067e57c1cfafb46551cafea9f3ccb387b05f9865a3ae45ae91` |
+| Codice dell'app A corretta | `ef578810…` | `6eb4370b4ec1c2d60a4d84b73f1fb70337951a1a7a6d0b8025367d44d93a9c21` |
 | Configurazione dell'app A corretta | `e544c14d…` | invariata |
 | Parametri P3* congelati | — | `3bec0256568cf6d3767439127ac5ad2b751144231c4d02a9180b80ad256e509e` |
 
@@ -25,5 +25,7 @@ La release tecnica `release-20261210-cartellini.json` aggiunge alla build corret
 | Build corretta, falli mancanti riempiti (copia locale) | −1,8% [−8,3%; +5,6%] |
 
 Gli input di runtime e replay coincidono, tranne la media dei falli subiti: `DatabaseService` conta come zero falli le partite senza statistiche (`SUM(COALESCE(away_fouls, 0))` diviso per tutte le partite). Le 202 partite senza CSV da novembre abbassano quindi i cartellini attesi di circa il 5% tramite il termine D1. Il calcolo è stato corretto il 10 dicembre, con autorizzazione dell'utente: una partita senza falli è esclusa dalla media. L'impronta della base di C (`9227e65a…`) e quella del suo selettore (`8b08fd41…`) non cambiano. Le medie salvate si aggiornano al primo ricalcolo delle squadre.
+
+**Doppia chance.** La stessa release include `patches/60-double-chance.patch`, sempre nella sola build corretta: legge i nomi del provider ("Inter or Draw"), toglie il margine su una somma equa di 2 invece di 1 e richiede il mercato. Su 148 risposte salvate la legge in 148 partite; la probabilità senza margine differisce da quella dell'1X2 dello stesso bookmaker di 0,0015 in mediana (95° percentile 0,011). Se manca una delle tre quote non c'è probabilità di mercato e la giocata non si qualifica. La build precedente e C non ricevono queste quote.
 
 **Limiti.** Pendenze stimate fino al 2025/26 e L congelato al 5 novembre 2026. Cambia l'identità APP-A: il warmup rigenera i profili di calibrazione della build corretta.

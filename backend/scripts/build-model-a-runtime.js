@@ -11,7 +11,8 @@ const { runtimeManifest } = require('./calibration-preflight');
 const candidateImports = {
   'index.js': new Set(['./services/PredictionService', './research/ModelAProspectiveShutdown']),
   'research/ResearchRecommendationNightly.js': new Set(['./ResearchRecommendationRuntime']),
-  'research/ResearchRecommendationRuntime.js': new Set(['./NightlyAppPredictionService', './NightlyAStageCapture']),
+  // Its price feed also reads double chance, which only the corrected engine can price.
+  'research/ResearchRecommendationRuntime.js': new Set(['./NightlyAppPredictionService', './NightlyAStageCapture', '../services/AppPredictionOddsService']),
 };
 
 function bindIncumbentModules(built) {

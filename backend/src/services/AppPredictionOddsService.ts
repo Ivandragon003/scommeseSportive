@@ -4,7 +4,7 @@ import { quoteFreshnessReason } from '../research/T15Scheduler';
 import { buildCoherentBookmakerOddsBundle } from './BookmakerOddsSelectionService';
 import type { SharedPredictionOdds } from './CanonicalBetRecommendation';
 import type { OddsMatch } from './OddsApiService';
-import { enabledMatchEventMarkets } from './OddsMarketPolicy';
+import { playableMatchEventMarkets } from './OddsMarketPolicy';
 import { alignOddsKeysInternal } from './PredictionService';
 import { OddsApiProvider } from './odds-provider/OddsApiProvider';
 import { scoreFixtureCandidate } from './odds-provider/oddsProviderUtils';
@@ -36,10 +36,10 @@ export class AppPredictionOddsService {
     const markets = ['h2h', 'totals', 'spreads'];
     const response = await this.provider.getOddsForFixtures({ competition: row.competition,
       fixtures: [{ homeTeam: row.home_team_name, awayTeam: row.away_team_name, commenceTime: row.date }],
-      markets, fallbackMarkets: markets, extraEventMarkets: enabledMatchEventMarkets(), includeExtendedGroups: true });
+      markets, fallbackMarkets: markets, extraEventMarkets: playableMatchEventMarkets(), includeExtendedGroups: true });
     const now = this.clock();
     const metadata: Record<string, unknown> = { warnings: response.warnings, marketsRequested: markets,
-      extraEventMarketsRequested: enabledMatchEventMarkets() };
+      extraEventMarketsRequested: playableMatchEventMarkets() };
     const empty = (): AppPredictionOdds => ({ quotes: [], sharedOdds: { odds: {}, bookmakerBySelection: {},
       source: 'odds_api', capturedAt: now.toISOString() }, metadata });
     const ranked = response.matches.map((event) => ({ event,

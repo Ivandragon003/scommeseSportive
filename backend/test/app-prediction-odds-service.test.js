@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { AppPredictionOddsService } = require('../dist/services/AppPredictionOddsService');
 const { OddsApiService } = require('../dist/services/OddsApiService');
-const { enabledMatchEventMarkets } = require('../dist/services/OddsMarketPolicy');
+const { enabledMatchEventMarkets, playableMatchEventMarkets } = require('../dist/services/OddsMarketPolicy');
 
 const now = '2026-10-30T10:00:00.000Z';
 const kickoff = '2026-10-30T19:00:00.000Z';
@@ -33,7 +33,7 @@ test('A loads the existing app market policy including real cards, goal derivati
   ])])]);
   const result = await f.service.load(row);
   assert.deepEqual(f.calls[0].markets, ['h2h', 'totals', 'spreads']);
-  assert.deepEqual(f.calls[0].extraEventMarkets, enabledMatchEventMarkets());
+  assert.deepEqual(f.calls[0].extraEventMarkets, playableMatchEventMarkets());
   for (const selection of ['cards_total_over_4.5', 'shots_total_over_24.5', 'btts', 'double_chance_1x', 'dnb_home']) {
     assert.ok(result.quotes.some((quote) => quote.selection === selection), selection);
     assert.ok(result.sharedOdds.odds[selection] > 1);
@@ -165,5 +165,16 @@ test('the nightly event opt-in admits real cards through the existing provider a
     if (previousKey === undefined) delete process.env.ODDS_API_KEY; else process.env.ODDS_API_KEY = previousKey;
     if (previousExtra === undefined) delete process.env.ODDS_EXTRA_EVENT_NETWORK_ENABLED;
     else process.env.ODDS_EXTRA_EVENT_NETWORK_ENABLED = previousExtra;
+  }
+});
+
+test('automation skips only corners and team goal totals; double chance is bought where it can be priced', () => {
+  const corrected = require('../dist-model-a/services/OddsMarketPolicy').playableMatchEventMarkets();
+  const all = enabledMatchEventMarkets(), unused = ['alternate_spreads_corners', 'alternate_team_totals', 'alternate_team_totals_corners',
+    'alternate_totals_corners', 'corners_1x2', 'team_totals'];
+  assert.deepEqual(all.filter((key) => !corrected.includes(key)).sort(), unused);
+  assert.deepEqual(all.filter((key) => !playableMatchEventMarkets().includes(key)).sort(), [...unused, 'double_chance'].sort());
+  for (const list of [corrected, playableMatchEventMarkets()]) {
+    for (const key of ['alternate_totals_cards', 'alternate_spreads_cards', 'spreads', 'alternate_spreads', 'alternate_totals', 'btts', 'draw_no_bet']) assert.ok(list.includes(key), key);
   }
 });

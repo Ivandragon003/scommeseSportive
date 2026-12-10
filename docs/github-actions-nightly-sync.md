@@ -1002,6 +1002,15 @@ bookmaker paga di più; altrimenti usa la migliore fra gli altri. Se la quota 88
 non si perde: resta quella qualificata di un altro bookmaker. Il nome salvato è sempre quello vero.
 C sceglie la quota dentro il proprio selettore, vincolato dall'impronta dell'artefatto, e non cambia.
 
+## Mercati richiesti per le giocate automatiche
+
+Per ogni partita la Nightly non chiede corner (bloccati nel motore) e gol di squadra (nessun modello li stima);
+gli altri mercati evento restano, cartellini compresi. L'app conserva la propria lista completa.
+
+La doppia chance è richiesta e giocabile solo con il runtime A corretto, che legge i nomi del provider
+("Inter or Draw") e toglie il margine sapendo che due dei tre esiti vincono sempre. Il runtime precedente non la
+riceve: la tratterebbe come tre esiti esclusivi e la soglia delle giocate 1X2 salirebbe da circa 5,5% a 12%.
+
 ## Raccolta delle quote dei cartellini
 
 Il workflow [card-odds.yml](../.github/workflows/card-odds.yml) raccoglie i dati del

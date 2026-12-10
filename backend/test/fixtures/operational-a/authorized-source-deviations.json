@@ -967,6 +967,27 @@
           "sha256": "9a803fa230edb1ae4571e2a6e5e58e3b2f973fda564dab07eb6e7971a719d82e"
         }
       ]
+    },
+    {
+      "review": "playable-event-markets-v1",
+      "reason": "User-authorized: automation stops requesting corners and team goal totals, and double chance in the build that cannot read it. Every playable market is unchanged.",
+      "edits": [
+        {
+          "file": "backend/src/services/OddsMarketPolicy.ts",
+          "before": "\nexport const hasCurrentMatchMarketCoverage = (markets: unknown): boolean => {\n",
+          "after": "\n/**\n * Event markets that automation does not pay for: corners are disabled in the engine, no model prices team\n * goal totals, and this build cannot read or price double chance (corrected Model A can and requests it).\n */\nconst UNPLAYABLE_EVENT_MARKETS: ReadonlySet<string> = new Set([\n  'alternate_totals_corners', 'alternate_spreads_corners', 'alternate_team_totals_corners', 'corners_1x2',\n  'team_totals', 'alternate_team_totals',\n  'double_chance',\n]);\n\nexport const playableMatchEventMarkets = (): string[] =>\n  enabledMatchEventMarkets().filter((market) => !UNPLAYABLE_EVENT_MARKETS.has(market));\n\nexport const hasCurrentMatchMarketCoverage = (markets: unknown): boolean => {\n"
+        },
+        {
+          "file": "backend/src/services/AppPredictionOddsService.ts",
+          "before": "import type { OddsMatch } from './OddsApiService';\nimport { enabledMatchEventMarkets } from './OddsMarketPolicy';\nimport { alignOddsKeysInternal } from './PredictionService';\n",
+          "after": "import type { OddsMatch } from './OddsApiService';\nimport { playableMatchEventMarkets } from './OddsMarketPolicy';\nimport { alignOddsKeysInternal } from './PredictionService';\n"
+        },
+        {
+          "file": "backend/src/services/AppPredictionOddsService.ts",
+          "before": "      fixtures: [{ homeTeam: row.home_team_name, awayTeam: row.away_team_name, commenceTime: row.date }],\n      markets, fallbackMarkets: markets, extraEventMarkets: enabledMatchEventMarkets(), includeExtendedGroups: true });\n    const now = this.clock();\n    const metadata: Record<string, unknown> = { warnings: response.warnings, marketsRequested: markets,\n      extraEventMarketsRequested: enabledMatchEventMarkets() };\n    const empty = (): AppPredictionOdds => ({ quotes: [], sharedOdds: { odds: {}, bookmakerBySelection: {},\n",
+          "after": "      fixtures: [{ homeTeam: row.home_team_name, awayTeam: row.away_team_name, commenceTime: row.date }],\n      markets, fallbackMarkets: markets, extraEventMarkets: playableMatchEventMarkets(), includeExtendedGroups: true });\n    const now = this.clock();\n    const metadata: Record<string, unknown> = { warnings: response.warnings, marketsRequested: markets,\n      extraEventMarketsRequested: playableMatchEventMarkets() };\n    const empty = (): AppPredictionOdds => ({ quotes: [], sharedOdds: { odds: {}, bookmakerBySelection: {},\n"
+        }
+      ]
     }
   ]
 }

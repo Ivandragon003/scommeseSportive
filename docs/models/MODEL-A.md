@@ -87,6 +87,8 @@ Nel runtime A corretto (`npm run build:model-a`, attivo con `MODEL_A_HOME_ADVANT
 
 Nel runtime A corretto le linee dei cartellini totali (booking points) usano anche la correzione P3* congelata: livello per lega e intensità della partita (divario 1X2 dell'ensemble grezzo e derby da lista fissa). Su 3.839 partite la log loss migliora del 2,17%, 5 leghe su 5, e la sottostima media passa da −6,1% a +1,1%. [Implementazione](../../backend/model-a-runtime/services/ModelACardsIntensity.ts) · [Emendamento](../../backend/experiments/a-prospective-variants/EMENDAMENTO-20261210-cartellini.md)
 
+Sempre e solo nel runtime A corretto la doppia chance è giocabile: i tre esiti si sovrappongono, quindi il margine si toglie su una somma equa di 2. [Patch](../../backend/model-a-runtime/patches/60-double-chance.patch)
+
 Nella stessa build corretta il blending con il mercato parte dal mercato: il modello pesa `marketBlending.marketFirstModelWeight` (default 0,05), il peso appreso può spostarlo di ±0,18 entro 0–1, e senza quote complementari complete l'opportunità non si qualifica. Il [confronto con il mercato](../performance/market-benchmark-2026-12-09.md) ha trovato un peso ottimo del modello pari a 0 e nessuna informazione aggiunta alle quote. L'analisi sportiva del modello resta un'analisi, non un vantaggio sul prezzo. [Emendamento](../../backend/experiments/a-prospective-variants/EMENDAMENTO-20261209-mercato.md)
 
 La Nightly costruisce il servizio con `allowCalibrationRebuild:false`: rilegge

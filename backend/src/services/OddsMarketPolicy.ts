@@ -25,6 +25,19 @@ export const enabledMatchEventMarkets = (): string[] => isPlayerDataEnabled()
   ? [...MATCH_EVENT_ADDITIONAL_MARKETS]
   : MATCH_EVENT_ADDITIONAL_MARKETS.filter((market) => !market.startsWith('player_'));
 
+/**
+ * Event markets that automation does not pay for: corners are disabled in the engine, no model prices team
+ * goal totals, and this build cannot read or price double chance (corrected Model A can and requests it).
+ */
+const UNPLAYABLE_EVENT_MARKETS: ReadonlySet<string> = new Set([
+  'alternate_totals_corners', 'alternate_spreads_corners', 'alternate_team_totals_corners', 'corners_1x2',
+  'team_totals', 'alternate_team_totals',
+  'double_chance',
+]);
+
+export const playableMatchEventMarkets = (): string[] =>
+  enabledMatchEventMarkets().filter((market) => !UNPLAYABLE_EVENT_MARKETS.has(market));
+
 export const hasCurrentMatchMarketCoverage = (markets: unknown): boolean => {
   if (!Array.isArray(markets)) return false;
   const requested = new Set(markets.map((market) => String(market).trim()).filter(Boolean));
