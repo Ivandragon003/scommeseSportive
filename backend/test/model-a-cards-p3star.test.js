@@ -71,3 +71,20 @@ test('missing card distributions are left alone', () => {
   assert.equal(applyCardsP3Star(undefined, flat, { competition: 'Serie A', homeTeamId: 'a', awayTeamId: 'b' }), 1);
   assert.deepEqual(flat, { homeWin: 0.5, awayWin: 0.2 });
 });
+
+test('a request isDerby flag cannot add to the fixed derby list in corrected A', () => {
+  const team = { avg_yellow_cards: 2, avg_red_cards: 0.1 };
+  const cardsFor = (dist, isDerby) => {
+    const { PredictionContextBuilder } = require(`../${dist}/services/PredictionContextBuilder`);
+    const { DixonColesModel } = require(`../${dist}/models/core/DixonColesModel`);
+    const { prepareSharedForecast, finishSharedForecast } = require(`../${dist}/services/SharedForecastCalculator`);
+    const context = new PredictionContextBuilder().build({ request: { isDerby }, homeTeam: team, awayTeam: team,
+      referee: null, homePlayers: [], awayPlayers: [] });
+    const forecast = prepareSharedForecast(new DixonColesModel(), 'inter', 'milan', 1.4, 1.2, context.supplementaryData);
+    const { flatProbabilities } = finishSharedForecast(forecast, null, ensemble, false, { competition: 'Serie A' });
+    return { mu: forecast.full.cards.expectedTotalCards, over45: flatProbabilities.cardsTotalOver45 };
+  };
+  assert.deepEqual(cardsFor('dist-model-a', true), cardsFor('dist-model-a', false));
+  // The incumbent keeps its own request-driven boost and is not modified.
+  assert.ok(cardsFor('dist', true).mu > cardsFor('dist', false).mu * 1.2);
+});

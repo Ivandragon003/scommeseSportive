@@ -10,7 +10,7 @@
   ],
   "correctedAppIdentities": [
     {
-      "codeHash": "cd1c541ec118a9b3cc1e90e7ca3db22cda0fa54c08408045bd3bf122812984c9",
+      "codeHash": "efe8ad4bcfc4335acb4173d2c418e344c9770ab59db38edd2ea2829d03d74952",
       "configHash": "e544c14d372fa6b04fb9d68eb3484e2bcb19bc112f3bea7a4be6747ebd2de4f6"
     }
   ],
@@ -58,6 +58,6 @@
   "pairedBuild": {
     "schema": "model-a-paired-build-v1",
     "incumbent": "fe86e5d39ec3ce598ae3c99acc08c32ee954be2859516f01d39dcf6e561b876e",
-    "candidate": "ffbbe517b0d5cd37bceddea5543baf0cd1f671fa589c06f5336f1e6515b5be13"
+    "candidate": "26a317839e4609c1b7c10ec56b7e11a1e50424708cf10457fb31b2b793289480"
   }
 }
