@@ -3583,6 +3583,8 @@ export class DatabaseService {
         SUM(COALESCE(away_xg, 0)) AS total_xga,
         SUM(COALESCE(home_fouls, 0)) AS total_fouls_committed,
         SUM(COALESCE(away_fouls, 0)) AS total_fouls_drawn,
+        COUNT(home_fouls) AS count_fouls_committed,
+        COUNT(away_fouls) AS count_fouls_drawn,
         SUM(CASE WHEN (typeof(home_yellow_cards) IN ('integer', 'real') AND home_yellow_cards >= 0 AND home_yellow_cards = CAST(home_yellow_cards AS INTEGER)) THEN home_yellow_cards END) AS total_yellow,
         SUM(CASE WHEN (typeof(home_red_cards) IN ('integer', 'real') AND home_red_cards >= 0 AND home_red_cards = CAST(home_red_cards AS INTEGER)) THEN home_red_cards END) AS total_red,
         SUM(COALESCE(home_corners, 0)) AS total_corners
@@ -3630,6 +3632,8 @@ export class DatabaseService {
         SUM(COALESCE(home_xg, 0)) AS total_xga,
         SUM(COALESCE(away_fouls, 0)) AS total_fouls_committed,
         SUM(COALESCE(home_fouls, 0)) AS total_fouls_drawn,
+        COUNT(away_fouls) AS count_fouls_committed,
+        COUNT(home_fouls) AS count_fouls_drawn,
         SUM(CASE WHEN (typeof(away_yellow_cards) IN ('integer', 'real') AND away_yellow_cards >= 0 AND away_yellow_cards = CAST(away_yellow_cards AS INTEGER)) THEN away_yellow_cards END) AS total_yellow,
         SUM(CASE WHEN (typeof(away_red_cards) IN ('integer', 'real') AND away_red_cards >= 0 AND away_red_cards = CAST(away_red_cards AS INTEGER)) THEN away_red_cards END) AS total_red,
         SUM(COALESCE(away_corners, 0)) AS total_corners
@@ -3825,8 +3829,9 @@ export class DatabaseService {
         shotsOnTargetPerMatch: averageByRows(totalShotsOnTarget, fieldCount('shots_ot')),
         xgPerMatch: averageByRows(totalXg, totalN),
         xgaPerMatch: averageByRows(totalXga, totalN),
-        foulsCommittedPerMatch: averageByRows(totalFoulsCommitted, totalN),
-        foulsDrawnPerMatch: averageByRows(totalFoulsDrawn, totalN),
+        // A match without foul statistics is missing data, not a match with zero fouls.
+        foulsCommittedPerMatch: averageByRows(totalFoulsCommitted, fieldCount('fouls_committed')),
+        foulsDrawnPerMatch: averageByRows(totalFoulsDrawn, fieldCount('fouls_drawn')),
         yellowCardsPerMatch: averageByRows(totalYellowCards, fieldCount('yellow')),
         redCardsPerMatch: averageByRows(totalRedCards, fieldCount('red')),
         cornersPerMatch: averageByRows(totalCorners, totalN),

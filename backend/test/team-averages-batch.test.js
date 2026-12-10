@@ -89,7 +89,8 @@ function unchangedOutputs(args) {
   delete computed.marketSampleSizes;
   delete computed.venueMarketSampleSizes;
   for (const key of ['shots', 'shotsOnTarget', 'yellowCards', 'redCards']) delete computed.totals[key];
-  for (const key of ['shotsPct', 'shotsPerMatch', 'shotsOnTargetPerMatch', 'yellowCardsPerMatch', 'redCardsPerMatch']) delete computed.rates[key];
+  for (const key of ['shotsPct', 'shotsPerMatch', 'shotsOnTargetPerMatch', 'yellowCardsPerMatch', 'redCardsPerMatch',
+    'foulsCommittedPerMatch', 'foulsDrawnPerMatch']) delete computed.rates[key];
   for (const window of Object.values(computed.recent)) {
     delete window.avgShots;
     delete window.avgShotsOT;
@@ -108,7 +109,7 @@ async function assertObservedMarketFields(id, actual) {
       complete: row.away_goals !== null,
       shots: row[`${side}_shots`], shotsOnTarget: row[`${side}_shots_on_target`],
       yellowCards: row[`${side}_yellow_cards`], redCards: row[`${side}_red_cards`],
-      conceded: row[`${other}_shots`] };
+      conceded: row[`${other}_shots`], foulsCommitted: row[`${side}_fouls`], foulsDrawn: row[`${other}_fouls`] };
   });
   const valid = (value) => typeof value === 'number' && Number.isInteger(value) && value >= 0;
   const values = (data, field) => data.filter((row) => valid(row[field]));
@@ -144,6 +145,9 @@ async function assertObservedMarketFields(id, actual) {
     ['yellowCards', 'yellowCardsPerMatch', null], ['redCards', 'redCardsPerMatch', null]]) {
     assertEquivalent(computed.rates[name], mean(observations, field), `${id}.rates.${name}`);
     if (arg) assertEquivalent(actual[arg], mean(observations, field), `${id}.${arg}`);
+  }
+  for (const field of ['foulsCommitted', 'foulsDrawn']) {
+    assertEquivalent(computed.rates[`${field}PerMatch`], mean(observations, field), `${id}.rates.${field}PerMatch`);
   }
   for (const [field, arg] of [['shots', 'shotsTotal'], ['shotsOnTarget', 'shotsOnTarget'], ['yellowCards', 'yellowCardsTotal'], ['redCards', 'redCardsTotal']]) {
     assertEquivalent(actual[arg], total(observations, field), `${id}.${arg}`);

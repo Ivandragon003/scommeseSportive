@@ -54,7 +54,10 @@ async function main() {
         cards[0] + cards[1] + 2 * (cards[2] + cards[3]));
     }
   }
-  const service = new PredictionService(new DatabaseService({ skipSchemaBootstrap: true }));
+  const database = new DatabaseService({ skipSchemaBootstrap: true });
+  // Optional: refresh the copied team averages with the code under test, as the next import will do.
+  if (process.env.LEVEL_RECOMPUTE === 'true') await database.recomputeTeamAveragesBatch([...new Set(matches.flatMap((m) => [m.home_team_id, m.away_team_id]))]);
+  const service = new PredictionService(database);
   const rows = []; let unmatched = 0; const errors = {};
   for (const m of matches) {
     if (m.home_yellow_cards !== null) continue; // already seen by the team averages
