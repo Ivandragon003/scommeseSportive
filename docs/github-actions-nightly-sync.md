@@ -1020,7 +1020,7 @@ Il workflow [card-odds.yml](../.github/workflows/card-odds.yml) raccoglie i dati
 - **Orari.** Il cron è orario, ma GitHub lo consegna spesso con ore di ritardo (intervallo mediano
   misurato sul watchdog: 6,7 ore). Ogni run attende quindi le partite che può raggiungere, fino a 5,5 ore,
   poi avvia la successiva se restano calci d'inizio nelle 12 ore seguenti.
-- **Account.** Il secret `ODDS_API_ACCOUNTS_JSON` contiene la lista ordinata `[{"scope":"…","key":"…"}]`. Ogni
+- **Account.** Il secret `ODDS_API_ACCOUNTS_JSON` contiene la lista ordinata `[{"scope":"…","key":"…"}]`, fino a 30 account. Ogni
   scope ha conteggio e tetto propri (500 crediti meno `ODDS_API_RESERVE_CREDITS`); se uno è esaurito o non valido
   si passa al successivo. Senza il secret si usa il solo account configurato.
   La Nightly usa la stessa lista e lo stesso passaggio automatico, ma può consumare anche la riserva di ogni

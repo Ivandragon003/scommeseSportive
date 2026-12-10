@@ -67,7 +67,7 @@ async function probeOddsAccounts(options = {}) {
   const env = options.env ?? process.env;
   let accounts;
   try { accounts = JSON.parse(env.ODDS_API_ACCOUNTS_JSON); } catch { return { success: false, report: { accounts: 0, error: 'accounts_json_unreadable' } }; }
-  if (!Array.isArray(accounts) || !accounts.length || accounts.length > 10) return { success: false, report: { accounts: 0, error: 'accounts_list_invalid' } };
+  if (!Array.isArray(accounts) || !accounts.length || accounts.length > 30) return { success: false, report: { accounts: 0, error: 'accounts_list_invalid' } };
   const invalid = accounts.flatMap((account, i) => typeof account?.key === 'string' && account.key.trim()
     && typeof account.scope === 'string' && /^[a-zA-Z0-9_.:-]{1,120}$/.test(account.scope) ? [] : [i + 1]);
   if (invalid.length) return { success: false, report: { accounts: accounts.length, error: 'accounts_entry_invalid', positions: invalid } };

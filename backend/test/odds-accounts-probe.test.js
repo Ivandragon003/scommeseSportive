@@ -24,6 +24,16 @@ test('every configured account is checked on the free endpoint without printing 
   assert.equal(swapped.report.results[0].scope, 'scope_looks_like_a_key');
 });
 
+test('the free check and the application accept the same number of accounts', async () => {
+  const { configuredOddsAccounts, MAX_ODDS_ACCOUNTS } = require('../dist/services/odds-provider/OddsAccounts');
+  const list = (n) => Array.from({ length: n }, (_, i) => ({ scope: `account-${i}`, key: `secret-none-${i}` }));
+  const parse = (n) => configuredOddsAccounts({ ODDS_API_ACCOUNTS_JSON: JSON.stringify(list(n)) });
+  assert.ok(MAX_ODDS_ACCOUNTS >= 11); assert.equal(parse(MAX_ODDS_ACCOUNTS).length, MAX_ODDS_ACCOUNTS);
+  assert.throws(() => parse(MAX_ODDS_ACCOUNTS + 1), /odds_accounts_invalid/);
+  assert.equal((await run(list(MAX_ODDS_ACCOUNTS))).report.accounts, MAX_ODDS_ACCOUNTS);
+  assert.equal((await run(list(MAX_ODDS_ACCOUNTS + 1))).report.error, 'accounts_list_invalid');
+});
+
 test('an unusable list is rejected before any request', async () => {
   for (const [value, error] of [['[{"scope":"a","key":"secret-one"', 'accounts_json_unreadable'], [[], 'accounts_list_invalid'],
     [[{ scope: 'a b', key: 'secret-one' }], 'accounts_entry_invalid'],

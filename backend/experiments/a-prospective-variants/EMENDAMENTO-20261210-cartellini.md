@@ -1,12 +1,12 @@
 # Emendamento: intensità e livello dei cartellini nel runtime A corretto
 
-La release tecnica `release-20261210-cartellini.json` aggiunge alla build corretta la patch `model-a-runtime/patches/50-cards-intensity-level.patch` e il servizio `ModelACardsIntensity`. Resta `technical_only`. [Manifest corrente](release-20261210-cartellini.json), sha256 `a7220295fcd33ab61729688130e31e5f3a220182d8d714d55087fb2ff2af1a3d`.
+La release tecnica `release-20261210-cartellini.json` aggiunge alla build corretta la patch `model-a-runtime/patches/50-cards-intensity-level.patch` e il servizio `ModelACardsIntensity`. Resta `technical_only`. [Manifest corrente](release-20261210-cartellini.json), sha256 `dc4db1dcabfa0784ccd3700c19c2ff81881ea5db90835323fdbe7482ac7880c5`.
 
 | Identità SHA-256 | Release mercato del 9 dicembre | Release cartellini del 10 dicembre |
 |---|---|---|
-| Build precedente | `348ea75d…` | `29241b3475d7a559d11d8e8eba292bdff8faba28422bf1bf1bd913d4588442eb` |
-| Build A corretta | `c3a6f9d1…` | `f9cfad8905f550067e57c1cfafb46551cafea9f3ccb387b05f9865a3ae45ae91` |
-| Codice dell'app A corretta | `ef578810…` | `6eb4370b4ec1c2d60a4d84b73f1fb70337951a1a7a6d0b8025367d44d93a9c21` |
+| Build precedente | `348ea75d…` | `fffd49bfcddc2e67fd18ff70ef1c667b834ed0c806c3449ccd54da4b774c0b79` |
+| Build A corretta | `c3a6f9d1…` | `cc9dbfcc7421fff35922a5896612cbd0d49471967d77f157b180a5cffdc9e402` |
+| Codice dell'app A corretta | `ef578810…` | `54017ed40fab96b88872e3c7055787d8f14ea04bee31dba163adbcb7de1103dd` |
 | Configurazione dell'app A corretta | `e544c14d…` | invariata |
 | Parametri P3* congelati | — | `3bec0256568cf6d3767439127ac5ad2b751144231c4d02a9180b80ad256e509e` |
 
