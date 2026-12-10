@@ -239,3 +239,16 @@ test('paper runtime keeps more than 100 qualifying selections and best qualified
   assert.equal(fundedA.selections.length, 120);
   assert.ok(fundedA.selections.every((selection) => selection.confidence === 'MEDIUM'));
 });
+
+test('a qualified 888 price wins over a higher one, otherwise the best other bookmaker is used under its real name', () => {
+  const pick = (market, ...prices) => prices.map(([odds, bookmaker]) => {
+    const quote = appRecommendationQuote(market, evidence(odds, bookmaker));
+    return { selectionKey: paperSelectionKey(quote), quote };
+  });
+  for (const items of [pick('over25', [2.1, 'Pinnacle'], [1.95, '888sport'], [2.2, 'Coolbet']), pick('over25', [1.95, '888sport'], [2.2, 'Coolbet'])]) {
+    const [chosen] = bestPaperSelections(items);
+    assert.equal(chosen.quote.bookmaker, '888sport'); assert.equal(chosen.quote.odds, 1.95);
+  }
+  const result = bestPaperSelections([...pick('over25', [1.95, '888sport'], [2.2, 'Coolbet']), ...pick('homeWin', [2.0, 'Pinnacle'], [2.05, 'Coolbet'])]);
+  assert.deepEqual(result.map((item) => item.quote.bookmaker).sort(), ['888sport', 'Coolbet']);
+});

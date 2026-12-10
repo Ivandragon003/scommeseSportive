@@ -1,12 +1,13 @@
 import { OddsApiProvider } from './OddsApiProvider';
 import { OddsProviderCoordinator } from './OddsProviderCoordinator';
 import type { OddsApiRequestOptions } from '../OddsApiService';
+import { configuredOddsAccounts } from './OddsAccounts';
 
 export type RuntimeOddsProviderName = 'odds_api';
 
 export const getConfiguredOddsApiKey = (role: 'default' | 't15' = 'default'): string =>
   String((role === 't15' ? process.env.ODDS_API_T15_KEY : undefined)
-    || process.env.ODDS_API_KEY || process.env.THE_ODDS_API_KEY || '').trim();
+    || configuredOddsAccounts()[0]?.key || process.env.ODDS_API_KEY || process.env.THE_ODDS_API_KEY || '').trim();
 
 const getExplicitPrimaryProviderName = (): RuntimeOddsProviderName | null => {
   const value = String(process.env.ODDS_PRIMARY_PROVIDER ?? '').trim().toLowerCase();

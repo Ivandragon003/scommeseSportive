@@ -1,4 +1,5 @@
 import type { Client } from '@libsql/client';
+import { configuredOddsAccounts } from './OddsAccounts';
 import { SmartOddsRequestError, SmartOddsRequestStore, type SmartOddsRequest } from './SmartOddsRequestStore';
 
 export const ODDS_API_FREE_PLAN_CREDITS = 500;
@@ -15,9 +16,12 @@ export class RuntimeOddsRequestStore extends SmartOddsRequestStore {
       if (!(error instanceof SmartOddsRequestError) || error.httpStatus !== undefined
         || !['odds_credit_budget_exhausted', 'odds_reset_unconfirmed'].includes(error.code)
         || request.provider !== 'odds_api' || request.expectedCredits <= 0) throw error;
-      const key = String(process.env.ODDS_API_KEY || process.env.THE_ODDS_API_KEY || '').trim();
+      // With several accounts the probe must use the key of the scope whose balance it records.
+      const accounts = configuredOddsAccounts();
+      const key = accounts.length ? accounts.find((account) => account.scope === request.accountScope)?.key ?? ''
+        : String(process.env.ODDS_API_KEY || process.env.THE_ODDS_API_KEY || '').trim();
       const separateKey = process.env.ODDS_API_T15_KEY?.trim();
-      if (!key || (separateKey && separateKey !== key)) throw error;
+      if (!key || (!accounts.length && separateKey && separateKey !== key)) throw error;
 
       // Reuse the same lease and cache across competing callers. The probe never runs for
       // cache-only denials, rate limiting, authentication errors or a billed request's rejection.

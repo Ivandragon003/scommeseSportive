@@ -925,6 +925,48 @@
           "after": "    probs.flatProbabilities = this.dropUnavailableUnderstatMarkets(probs.flatProbabilities);\n\n    // The charts already use these sporting forecasts; calibration below is for market analysis.\n    if (options.sportingViewOnly) {\n      return {\n        algorithmVersion: ALGORITHM_VERSION,\n        rankingVersion: RANKING_VERSION,\n        backtestEngineVersion: BACKTEST_ENGINE_VERSION,\n        matchId: request.matchId || uuidv4(),\n        competition: ensembleCompetition,\n        homeTeam: homeTeam?.name || 'Home',\n        awayTeam: awayTeam?.name || 'Away',\n        probabilities: probs,\n        valueOpportunities: [],\n        modelConfidence: context.richnessScore,\n        richnessScore: Number(context.richnessScore ?? 0),\n        historicalCoverage: context.historicalCoverage,\n        lineupXgAdjustments,\n        computedAt: operationalTime,\n      };\n    }\n\n    // Allinea"
         }
       ]
+    },
+    {
+      "review": "odds-account-failover-v1",
+      "reason": "User-authorized ordered failover across configured odds accounts. Without ODDS_API_ACCOUNTS_JSON requests, markets and prices are unchanged.",
+      "edits": [
+        {
+          "file": "backend/src/services/OddsApiService.ts",
+          "before": "import { createHash } from 'node:crypto';\nimport type { SmartOddsRequestStore } from './odds-provider/SmartOddsRequestStore';\n\nexport type OddsApiRequestOptions = {\n",
+          "after": "import { createHash } from 'node:crypto';\nimport type { SmartOddsRequestStore } from './odds-provider/SmartOddsRequestStore';\nimport { configuredOddsAccounts, ODDS_ACCOUNT_FAILOVER_CODES } from './odds-provider/OddsAccounts';\n\nexport type OddsApiRequestOptions = {\n"
+        },
+        {
+          "file": "backend/src/services/OddsApiService.ts",
+          "before": "  }\n\n  /** Every network edge is governed by the same persistent budget and cache. */\n  private async managedGet(endpoint: string, params: Record<string, string>, expectedCredits: number, cacheMaxAgeMs?: number) {\n    if (!this.requestOptions.store) {\n      throw Object.assign(new Error('odds_persistent_manager_required'), { code: 'odds_persistent_manager_required' });\n",
+          "after": "  }\n\n  /** Try the configured accounts in order; each keeps its own persistent count and cap. */\n  private async managedGet(endpoint: string, params: Record<string, string>, expectedCredits: number, cacheMaxAgeMs?: number) {\n    const accounts = configuredOddsAccounts();\n    // A client built with a key outside the list (for example a dedicated T-15 key) keeps its own account.\n    if (!accounts.some((account) => account.key === this.apiKey)) {\n      return this.accountGet(endpoint, params, expectedCredits, cacheMaxAgeMs);\n    }\n    let unavailable: unknown;\n    for (const account of accounts) {\n      try { return await this.accountGet(endpoint, { ...params, apiKey: account.key }, expectedCredits, cacheMaxAgeMs, account.scope); }\n      catch (error: any) {\n        if (!ODDS_ACCOUNT_FAILOVER_CODES.has(error?.code)) throw error;\n        console.warn(`[OddsApi] Account ${account.scope} non utilizzabile: ${error.code}`);\n        unavailable = error;\n      }\n    }\n    throw unavailable;\n  }\n\n  /** Every network edge is governed by the same persistent budget and cache. */\n  private async accountGet(endpoint: string, params: Record<string, string>, expectedCredits: number, cacheMaxAgeMs?: number, scope?: string) {\n    if (!this.requestOptions.store) {\n      throw Object.assign(new Error('odds_persistent_manager_required'), { code: 'odds_persistent_manager_required' });\n"
+        },
+        {
+          "file": "backend/src/services/OddsApiService.ts",
+          "before": "    for (const key of ['markets', 'regions', 'bookmakers']) if (safeParams[key]) safeParams[key] = list(safeParams[key]).join(',');\n    const request = {\n      provider: 'odds_api', accountScope: process.env.ODDS_API_ACCOUNT_SCOPE?.trim() || 'primary', endpoint,\n      operation: this.requestOptions.operation ?? 'unattributed', markets: list(params.markets),\n      regions: list(params.regions), bookmakers: list(params.bookmakers),\n",
+          "after": "    for (const key of ['markets', 'regions', 'bookmakers']) if (safeParams[key]) safeParams[key] = list(safeParams[key]).join(',');\n    const request = {\n      provider: 'odds_api', accountScope: scope ?? (process.env.ODDS_API_ACCOUNT_SCOPE?.trim() || 'primary'), endpoint,\n      operation: this.requestOptions.operation ?? 'unattributed', markets: list(params.markets),\n      regions: list(params.regions), bookmakers: list(params.bookmakers),\n"
+        },
+        {
+          "file": "backend/src/services/OddsApiService.ts",
+          "before": "      if (error?.code !== 'odds_reset_unconfirmed' || expectedCredits === 0 || !sport) throw error;\n      // A free fresh event response may confirm a reset; rotating a key never does.\n      await this.managedGet(`/sports/${sport}/events`, { apiKey: this.apiKey, dateFormat: 'iso' }, 0, 0);\n      result = await this.requestOptions.store.execute<any>(request, fetcher);\n    }\n",
+          "after": "      if (error?.code !== 'odds_reset_unconfirmed' || expectedCredits === 0 || !sport) throw error;\n      // A free fresh event response may confirm a reset; rotating a key never does.\n      await this.accountGet(`/sports/${sport}/events`, { apiKey: params.apiKey, dateFormat: 'iso' }, 0, 0, scope);\n      result = await this.requestOptions.store.execute<any>(request, fetcher);\n    }\n"
+        },
+        {
+          "file": "backend/src/services/odds-provider/providerRuntimeConfig.ts",
+          "before": "import type { OddsApiRequestOptions } from '../OddsApiService';\n\n",
+          "after": "import type { OddsApiRequestOptions } from '../OddsApiService';\nimport { configuredOddsAccounts } from './OddsAccounts';\n\n"
+        },
+        {
+          "file": "backend/src/services/odds-provider/providerRuntimeConfig.ts",
+          "before": "  String((role === 't15' ? process.env.ODDS_API_T15_KEY : undefined)\n    || process.env.ODDS_API_KEY || process.env.THE_ODDS_API_KEY || '').trim();\n\n",
+          "after": "  String((role === 't15' ? process.env.ODDS_API_T15_KEY : undefined)\n    || configuredOddsAccounts()[0]?.key || process.env.ODDS_API_KEY || process.env.THE_ODDS_API_KEY || '').trim();\n\n"
+        }
+      ],
+      "addedFiles": [
+        {
+          "file": "backend/src/services/odds-provider/OddsAccounts.ts",
+          "sha256": "9a803fa230edb1ae4571e2a6e5e58e3b2f973fda564dab07eb6e7971a719d82e"
+        }
+      ]
     }
   ]
 }

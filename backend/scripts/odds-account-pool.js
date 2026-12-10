@@ -1,22 +1,13 @@
 'use strict';
 // Ordered failover across the Odds API accounts the owner configured. Every account keeps its own scope,
 // monthly count and cap in the shared persistent ledger. Keys never reach logs, errors or the database.
-const FAILOVER = new Set(['odds_credit_budget_exhausted', 'odds_provider_quota_exhausted',
-  'odds_provider_authentication_failed', 'odds_reset_unconfirmed']);
+const { configuredOddsAccounts, ODDS_ACCOUNT_FAILOVER_CODES: FAILOVER } = require('../dist/services/odds-provider/OddsAccounts');
 
 function parseAccounts(env = process.env) {
-  const raw = String(env.ODDS_API_ACCOUNTS_JSON ?? '').trim();
-  let accounts;
-  if (raw) {
-    try { accounts = JSON.parse(raw); } catch { throw new Error('odds_accounts_invalid'); }
-  } else {
-    accounts = [{ scope: String(env.ODDS_API_ACCOUNT_SCOPE ?? '').trim() || 'primary', key: String(env.ODDS_API_KEY ?? '').trim() }];
-  }
-  if (!Array.isArray(accounts) || !accounts.length || accounts.length > 10
-    || accounts.some((a) => !a || typeof a.key !== 'string' || !a.key.trim() || typeof a.scope !== 'string' || !/^[a-zA-Z0-9_.:-]{1,120}$/.test(a.scope))
-    || new Set(accounts.map((a) => a.scope)).size !== accounts.length
-    || new Set(accounts.map((a) => a.key.trim())).size !== accounts.length) throw new Error('odds_accounts_invalid');
-  return accounts.map(({ scope, key }) => ({ scope, key: key.trim() }));
+  const accounts = configuredOddsAccounts(env);
+  if (accounts.length) return accounts;
+  return configuredOddsAccounts({ ODDS_API_ACCOUNTS_JSON: JSON.stringify([{
+    scope: String(env.ODDS_API_ACCOUNT_SCOPE ?? '').trim() || 'primary', key: String(env.ODDS_API_KEY ?? '').trim() }]) });
 }
 
 /** createService(key, scopedStore) must return an OddsApiService-like client. */

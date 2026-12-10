@@ -995,6 +995,13 @@ Non riattivare `AUTO_BET_*` o il worker T−15. Preservare ledger, input,
 snapshot, versioni e migrazioni; usare soltanto rollback di codice compatibili
 con lo schema e [backup verificati](operations/turso-backup.md).
 
+## Bookmaker delle giocate automatiche
+
+Per A, se 888sport (`sport888`) ha una quota che supera i filtri, la giocata usa quella anche quando un altro
+bookmaker paga di più; altrimenti usa la migliore fra gli altri. Se la quota 888 non supera i filtri la giocata
+non si perde: resta quella qualificata di un altro bookmaker. Il nome salvato è sempre quello vero.
+C sceglie la quota dentro il proprio selettore, vincolato dall'impronta dell'artefatto, e non cambia.
+
 ## Raccolta delle quote dei cartellini
 
 Il workflow [card-odds.yml](../.github/workflows/card-odds.yml) raccoglie i dati del
@@ -1007,6 +1014,8 @@ Il workflow [card-odds.yml](../.github/workflows/card-odds.yml) raccoglie i dati
 - **Account.** Il secret `ODDS_API_ACCOUNTS_JSON` contiene la lista ordinata `[{"scope":"…","key":"…"}]`. Ogni
   scope ha conteggio e tetto propri (500 crediti meno `ODDS_API_RESERVE_CREDITS`); se uno è esaurito o non valido
   si passa al successivo. Senza il secret si usa il solo account configurato.
+  La Nightly usa la stessa lista e lo stesso passaggio automatico, ma può consumare anche la riserva di ogni
+  account perché le sue richieste sono essenziali. Un errore di rete non fa cambiare account.
 - **Costo.** 2 crediti per lega e giornata più 1 per partita e prelievo; un mercato non restituito non si paga.
 
 ## Osservazione delle probabilità A nella Nightly

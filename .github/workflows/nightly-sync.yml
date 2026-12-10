@@ -76,6 +76,8 @@ jobs:
       TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
       TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
       ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+      # Ordered accounts with automatic failover; without the secret the single account below is used.
+      ODDS_API_ACCOUNTS_JSON: ${{ secrets.ODDS_API_ACCOUNTS_JSON }}
       # Different provider accounts keep separate persistent budgets and caches.
       ODDS_API_ACCOUNT_SCOPE: ${{ vars.ODDS_API_ACCOUNT_SCOPE || 'primary' }}
       API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}

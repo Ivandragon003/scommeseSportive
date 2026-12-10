@@ -1,12 +1,12 @@
 # Emendamento: intensità e livello dei cartellini nel runtime A corretto
 
-La release tecnica `release-20261210-cartellini.json` aggiunge alla build corretta la patch `model-a-runtime/patches/50-cards-intensity-level.patch` e il servizio `ModelACardsIntensity`. Resta `technical_only`. [Manifest corrente](release-20261210-cartellini.json), sha256 `191dd95077148c777f38621e3da6c95062f98ff0473dc386358aeb3e31f05faa`.
+La release tecnica `release-20261210-cartellini.json` aggiunge alla build corretta la patch `model-a-runtime/patches/50-cards-intensity-level.patch` e il servizio `ModelACardsIntensity`. Resta `technical_only`. [Manifest corrente](release-20261210-cartellini.json), sha256 `7534aeb13c2caaf2020e0248d66d7b77c72a7a7e5186b1e33ec79178080bb178`.
 
 | Identità SHA-256 | Release mercato del 9 dicembre | Release cartellini del 10 dicembre |
 |---|---|---|
-| Build precedente | `348ea75d…` | `fe86e5d39ec3ce598ae3c99acc08c32ee954be2859516f01d39dcf6e561b876e` |
-| Build A corretta | `c3a6f9d1…` | `26a317839e4609c1b7c10ec56b7e11a1e50424708cf10457fb31b2b793289480` |
-| Codice dell'app A corretta | `ef578810…` | `efe8ad4bcfc4335acb4173d2c418e344c9770ab59db38edd2ea2829d03d74952` |
+| Build precedente | `348ea75d…` | `8fe81584216faef0fa6a67e8e8fb7e80cee7599efed2002a2b47ab0b1f9037e1` |
+| Build A corretta | `c3a6f9d1…` | `2eb16d781771b97cdc460513e360876ea9f7ee36d3c2e664bc09128443959f0f` |
+| Codice dell'app A corretta | `ef578810…` | `7facefcb4a838b30c9e65ad843934e2c1702a4561d2421c9ffb61183651fd54e` |
 | Configurazione dell'app A corretta | `e544c14d…` | invariata |
 | Parametri P3* congelati | — | `3bec0256568cf6d3767439127ac5ad2b751144231c4d02a9180b80ad256e509e` |
 
@@ -24,6 +24,6 @@ La release tecnica `release-20261210-cartellini.json` aggiunge alla build corret
 | Build corretta, dati di oggi | −6,7% [−12,8%; +0,5%] |
 | Build corretta, falli mancanti riempiti (copia locale) | −1,8% [−8,3%; +5,6%] |
 
-Gli input di runtime e replay coincidono, tranne la media dei falli subiti: `DatabaseService` conta come zero falli le partite senza statistiche (`SUM(COALESCE(away_fouls, 0))` diviso per tutte le partite). Le 202 partite senza CSV da novembre abbassano quindi i cartellini attesi di circa il 5% tramite il termine D1. L'effetto rientra quando i CSV vengono importati; il calcolo è in codice condiviso e non è modificato da questa release.
+Gli input di runtime e replay coincidono, tranne la media dei falli subiti: `DatabaseService` conta come zero falli le partite senza statistiche (`SUM(COALESCE(away_fouls, 0))` diviso per tutte le partite). Le 202 partite senza CSV da novembre abbassano quindi i cartellini attesi di circa il 5% tramite il termine D1. Il calcolo è stato corretto il 10 dicembre, con autorizzazione dell'utente: una partita senza falli è esclusa dalla media. L'impronta della base di C (`9227e65a…`) e quella del suo selettore (`8b08fd41…`) non cambiano. Le medie salvate si aggiornano al primo ricalcolo delle squadre.
 
 **Limiti.** Pendenze stimate fino al 2025/26 e L congelato al 5 novembre 2026. Cambia l'identità APP-A: il warmup rigenera i profili di calibrazione della build corretta.

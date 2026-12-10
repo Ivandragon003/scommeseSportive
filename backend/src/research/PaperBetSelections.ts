@@ -9,12 +9,17 @@ export function paperSelectionKey(quote: RecommendationQuote): string {
     teamMarkets.includes(quote.market) ? quote.team ?? null : null, null]);
 }
 
+/** Operational bookmaker: its qualified price wins over a higher one elsewhere for the same selection. */
+export const PREFERRED_BET_BOOKMAKER = '888sport';
+
 export function bestPaperSelections<T extends { selectionKey: string; quote: { odds: number; bookmaker: string } }>(items: T[]): T[] {
   const best = new Map<string, T>();
   for (const item of items) {
     const previous = best.get(item.selectionKey);
-    if (!previous || item.quote.odds > previous.quote.odds
-      || (item.quote.odds === previous.quote.odds && item.quote.bookmaker.localeCompare(previous.quote.bookmaker) < 0)) {
+    const preferred = Number(item.quote.bookmaker === PREFERRED_BET_BOOKMAKER)
+      - Number(previous?.quote.bookmaker === PREFERRED_BET_BOOKMAKER);
+    if (!previous || preferred > 0 || (preferred === 0 && (item.quote.odds > previous.quote.odds
+      || (item.quote.odds === previous.quote.odds && item.quote.bookmaker.localeCompare(previous.quote.bookmaker) < 0)))) {
       best.set(item.selectionKey, item);
     }
   }

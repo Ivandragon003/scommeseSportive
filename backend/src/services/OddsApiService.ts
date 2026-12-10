@@ -24,6 +24,7 @@
 import axios from 'axios';
 import { createHash } from 'node:crypto';
 import type { SmartOddsRequestStore } from './odds-provider/SmartOddsRequestStore';
+import { configuredOddsAccounts, ODDS_ACCOUNT_FAILOVER_CODES } from './odds-provider/OddsAccounts';
 
 export type OddsApiRequestOptions = {
   store?: Pick<SmartOddsRequestStore, 'execute'>;
@@ -120,8 +121,27 @@ export class OddsApiService {
     this.apiKey = apiKey.trim();
   }
 
-  /** Every network edge is governed by the same persistent budget and cache. */
+  /** Try the configured accounts in order; each keeps its own persistent count and cap. */
   private async managedGet(endpoint: string, params: Record<string, string>, expectedCredits: number, cacheMaxAgeMs?: number) {
+    const accounts = configuredOddsAccounts();
+    // A client built with a key outside the list (for example a dedicated T-15 key) keeps its own account.
+    if (!accounts.some((account) => account.key === this.apiKey)) {
+      return this.accountGet(endpoint, params, expectedCredits, cacheMaxAgeMs);
+    }
+    let unavailable: unknown;
+    for (const account of accounts) {
+      try { return await this.accountGet(endpoint, { ...params, apiKey: account.key }, expectedCredits, cacheMaxAgeMs, account.scope); }
+      catch (error: any) {
+        if (!ODDS_ACCOUNT_FAILOVER_CODES.has(error?.code)) throw error;
+        console.warn(`[OddsApi] Account ${account.scope} non utilizzabile: ${error.code}`);
+        unavailable = error;
+      }
+    }
+    throw unavailable;
+  }
+
+  /** Every network edge is governed by the same persistent budget and cache. */
+  private async accountGet(endpoint: string, params: Record<string, string>, expectedCredits: number, cacheMaxAgeMs?: number, scope?: string) {
     if (!this.requestOptions.store) {
       throw Object.assign(new Error('odds_persistent_manager_required'), { code: 'odds_persistent_manager_required' });
     }
@@ -129,7 +149,7 @@ export class OddsApiService {
     const safeParams = Object.fromEntries(Object.entries(params).filter(([key]) => key !== 'apiKey').sort(([a], [b]) => a.localeCompare(b)));
     for (const key of ['markets', 'regions', 'bookmakers']) if (safeParams[key]) safeParams[key] = list(safeParams[key]).join(',');
     const request = {
-      provider: 'odds_api', accountScope: process.env.ODDS_API_ACCOUNT_SCOPE?.trim() || 'primary', endpoint,
+      provider: 'odds_api', accountScope: scope ?? (process.env.ODDS_API_ACCOUNT_SCOPE?.trim() || 'primary'), endpoint,
       operation: this.requestOptions.operation ?? 'unattributed', markets: list(params.markets),
       regions: list(params.regions), bookmakers: list(params.bookmakers),
       requestKey: createHash('sha256').update(JSON.stringify({ endpoint, params: safeParams })).digest('hex'),
@@ -162,7 +182,7 @@ export class OddsApiService {
       const sport = /^\/sports\/([^/]+)/.exec(endpoint)?.[1];
       if (error?.code !== 'odds_reset_unconfirmed' || expectedCredits === 0 || !sport) throw error;
       // A free fresh event response may confirm a reset; rotating a key never does.
-      await this.managedGet(`/sports/${sport}/events`, { apiKey: this.apiKey, dateFormat: 'iso' }, 0, 0);
+      await this.accountGet(`/sports/${sport}/events`, { apiKey: params.apiKey, dateFormat: 'iso' }, 0, 0, scope);
       result = await this.requestOptions.store.execute<any>(request, fetcher);
     }
     // Cached headers retain their original observation time, not this read time.
