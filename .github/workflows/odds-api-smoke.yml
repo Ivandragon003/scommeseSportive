@@ -25,9 +25,11 @@ jobs:
   quota:
     if: ${{ inputs.quota_only }}
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
     env:
       ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+      # When present, every account in the list is checked instead of the single key.
+      ODDS_API_ACCOUNTS_JSON: ${{ secrets.ODDS_API_ACCOUNTS_JSON }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5

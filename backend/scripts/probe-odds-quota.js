@@ -61,7 +61,36 @@ async function probeOddsQuota(options = {}) {
   }
 }
 
+// ODDS_API_ACCOUNTS_JSON check. Same rules as src/services/odds-provider/OddsAccounts.ts, without a build.
+// Reports position, scope and balance only: no key, key fragment or parser message.
+async function probeOddsAccounts(options = {}) {
+  const env = options.env ?? process.env;
+  let accounts;
+  try { accounts = JSON.parse(env.ODDS_API_ACCOUNTS_JSON); } catch { return { success: false, report: { accounts: 0, error: 'accounts_json_unreadable' } }; }
+  if (!Array.isArray(accounts) || !accounts.length || accounts.length > 10) return { success: false, report: { accounts: 0, error: 'accounts_list_invalid' } };
+  const invalid = accounts.flatMap((account, i) => typeof account?.key === 'string' && account.key.trim()
+    && typeof account.scope === 'string' && /^[a-zA-Z0-9_.:-]{1,120}$/.test(account.scope) ? [] : [i + 1]);
+  if (invalid.length) return { success: false, report: { accounts: accounts.length, error: 'accounts_entry_invalid', positions: invalid } };
+  if (new Set(accounts.map((a) => a.scope)).size !== accounts.length) return { success: false, report: { accounts: accounts.length, error: 'accounts_scope_duplicated' } };
+  if (new Set(accounts.map((a) => a.key.trim())).size !== accounts.length) return { success: false, report: { accounts: accounts.length, error: 'accounts_key_duplicated' } };
+  const results = [];
+  for (const [i, { scope, key }] of accounts.entries()) {
+    const { success, report } = await probeOddsQuota({ ...options, env: { ODDS_API_KEY: key } });
+    // A key pasted into the scope field must not reach a public log.
+    results.push({ position: i + 1, scope: accounts.some((a) => scope.includes(a.key.trim())) || /^[a-f0-9]{32}$/i.test(scope) ? 'scope_looks_like_a_key' : scope,
+      working: success, remaining: report.remaining, used: report.used, error: report.providerErrorCode });
+  }
+  const working = results.filter((r) => r.working);
+  return { success: working.length === accounts.length, report: { accounts: accounts.length, working: working.length,
+    totalRemaining: working.reduce((sum, r) => sum + r.remaining, 0), results } };
+}
+
 async function main(options = {}) {
+  if (String((options.env ?? process.env).ODDS_API_ACCOUNTS_JSON ?? '').trim()) {
+    const { success, report } = await probeOddsAccounts(options);
+    (options.write ?? console.log)(JSON.stringify(report));
+    return success ? 0 : 1;
+  }
   const result = await probeOddsQuota(options);
   (options.write ?? console.log)(JSON.stringify(result.report));
   return result.success ? 0 : 1;
@@ -72,4 +101,4 @@ if (require.main === module) main().then((code) => { process.exitCode = code; })
   process.exitCode = 1;
 });
 
-module.exports = { probeOddsQuota, main };
+module.exports = { probeOddsQuota, probeOddsAccounts, main };
