@@ -1,0 +1,54 @@
+name: Card odds collection
+run-name: Card odds (${{ github.event_name }})
+
+# Frozen protocol: backend/experiments/cards-pinnacle-protocol. Registers no bets.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # Only to start the next run of this workflow: GitHub delivers hourly schedules hours late.
+  actions: write
+
+concurrency:
+  group: card-odds
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main' && vars.CARD_ODDS_COLLECTION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm run build:model-a
+      - name: Collect early and closing card quotes
+        id: collect
+        env:
+          CARD_ODDS_COLLECTION_ENABLED: 'true'
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          # Ordered list [{"scope":"...","key":"..."}]; without it the single configured account is used.
+          ODDS_API_ACCOUNTS_JSON: ${{ secrets.ODDS_API_ACCOUNTS_JSON }}
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          ODDS_API_ACCOUNT_SCOPE: ${{ vars.ODDS_API_ACCOUNT_SCOPE || 'primary' }}
+          MODEL_A_HOME_ADVANTAGE_FIX_ENABLED: 'true'
+          PLAYER_DATA_ENABLED: 'false'
+        run: node scripts/collect-card-odds.js
+      - name: Hand over to the next run while kickoffs remain
+        if: success() && steps.collect.outputs.handover == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run card-odds.yml --ref main -R "$GITHUB_REPOSITORY"

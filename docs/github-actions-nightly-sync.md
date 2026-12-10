@@ -995,6 +995,20 @@ Non riattivare `AUTO_BET_*` o il worker T−15. Preservare ledger, input,
 snapshot, versioni e migrazioni; usare soltanto rollback di codice compatibili
 con lo schema e [backup verificati](operations/turso-backup.md).
 
+## Raccolta delle quote dei cartellini
+
+Il workflow [card-odds.yml](../.github/workflows/card-odds.yml) raccoglie i dati del
+[protocollo Pinnacle](../backend/experiments/cards-pinnacle-protocol/PROTOCOL.md) e non registra giocate.
+È spento finché la variabile repository `CARD_ODDS_COLLECTION_ENABLED` non vale `true`.
+
+- **Orari.** Il cron è orario, ma GitHub lo consegna spesso con ore di ritardo (intervallo mediano
+  misurato sul watchdog: 6,7 ore). Ogni run attende quindi le partite che può raggiungere, fino a 5,5 ore,
+  poi avvia la successiva se restano calci d'inizio nelle 12 ore seguenti.
+- **Account.** Il secret `ODDS_API_ACCOUNTS_JSON` contiene la lista ordinata `[{"scope":"…","key":"…"}]`. Ogni
+  scope ha conteggio e tetto propri (500 crediti meno `ODDS_API_RESERVE_CREDITS`); se uno è esaurito o non valido
+  si passa al successivo. Senza il secret si usa il solo account configurato.
+- **Costo.** 2 crediti per lega e giornata più 1 per partita e prelievo; un mercato non restituito non si paga.
+
 ## Osservazione delle probabilità A nella Nightly
 
 La variabile repository `MODEL_A_NIGHTLY_STAGE_CAPTURE_ENABLED` abilita la raccolta diagnostica nel percorso A della Nightly. Il valore predefinito è `false`. L'attivazione richiede la pubblicazione del codice, la verifica della CI e l'autorizzazione ad aumentare il contenuto degli snapshot sul database di destinazione. Il workflow scientifico A conserva i propri gate e il proprio protocollo.
