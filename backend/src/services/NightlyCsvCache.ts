@@ -12,7 +12,12 @@ function validCsv(csv: string, code: CsvCode): boolean {
   return lines.slice(1).every(line => { const fields = line.split(','); return fields.length === header.length && fields[header.indexOf('Div')]?.trim() === code; });
 }
 
-/** Shared, durable seven-day collection budget. A crash consumes its reservation. */
+/**
+ * Shared, durable seven-day collection budget. football-data.co.uk allows light automated downloads at most
+ * twice a week (contact.php, fair data usage policy): never raise that. An attempt that obtained no file does
+ * not use one of the two downloads, but waits 24 hours and stays within four attempts a week. A crash
+ * consumes its reservation.
+ */
 export class NightlyCsvCache {
   private initialized = false;
   constructor(private readonly client: SourceFeedClient) {}
@@ -42,13 +47,14 @@ export class NightlyCsvCache {
   async reserve(season: number): Promise<number | null> {
     this.ready();
     if (!Number.isInteger(season) || season < 2000 || season > 2099) throw Error('nightly_csv_scope_invalid');
-    // Database clock and a single conditional write serialize all runners. Pending,
-    // failed and interrupted attempts all count, regardless of season.
+    // Database clock and a single conditional write serialize all runners, regardless of season.
     const result = await this.client.execute({ sql: `INSERT INTO nightly_csv_attempts(season,requested_at,status)
       SELECT ?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),'pending'
       WHERE julianday('now') >= (SELECT julianday(value) FROM nightly_csv_meta WHERE key='collection_not_before')
       AND NOT EXISTS (SELECT 1 FROM nightly_csv_meta WHERE key='provider_not_before' AND (julianday(value) IS NULL OR julianday(value) > julianday('now')))
-      AND (SELECT COUNT(*) FROM nightly_csv_attempts WHERE julianday(requested_at) > julianday('now','-7 days')) < 2
+      AND (SELECT COUNT(*) FROM nightly_csv_attempts WHERE status<>'failure' AND julianday(requested_at) > julianday('now','-7 days')) < 2
+      AND (SELECT COUNT(*) FROM nightly_csv_attempts WHERE julianday(requested_at) > julianday('now','-7 days')) < 4
+      AND NOT EXISTS (SELECT 1 FROM nightly_csv_attempts WHERE status='failure' AND julianday(requested_at) > julianday('now','-24 hours'))
       AND NOT EXISTS (SELECT 1 FROM nightly_csv_attempts WHERE status='success' AND julianday(COALESCE(finished_at,requested_at)) > julianday('now','-3.5 days'))
       AND NOT EXISTS (SELECT 1 FROM nightly_csv_attempts WHERE status='pending' AND julianday(requested_at) > julianday('now','-15 minutes')) RETURNING id`, args: [season] });
     return result.rows.length ? Number(result.rows[0].id) : null;

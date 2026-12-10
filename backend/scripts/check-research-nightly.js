@@ -80,7 +80,7 @@ async function inspectGithub({ now = new Date(), token, repository, expectSchedu
 }
 
 const CSV_STALE_DAYS = 8;
-// The football-data supplement is collected at most twice a week; eight days without a
+// The football-data supplement is downloaded at most twice a week; eight days without a
 // success means at least two missed windows. An absent ledger means collection was never set up.
 async function inspectCsvCollection(client, now) {
   const table = await client.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='nightly_csv_attempts'");

@@ -104,8 +104,9 @@ La preparazione di una prima esecuzione reale richiede, nell'ordine:
    condivise, verificarne il target e conservare un backup ripristinabile.
    Il comando `nightly-alternative-sources.js --initialize-source-cache
    --authorize-schema-writes --target-sha256 HASH` è distinto dall'import:
-   nessuna Nightly crea quelle tabelle automaticamente. La cache CSV conta
-   anche tentativi falliti/interrotti, massimo due raccolte in sette giorni;
+   nessuna Nightly crea quelle tabelle automaticamente. La cache CSV ammette
+   al massimo due raccolte in sette giorni, come chiede il sito, e quattro tentativi in tutto
+   (24 ore di attesa dopo uno senza alcun file);
    fra successi attende 84 ore. Il bootstrap parte con sette giorni di blocco
    delle nuove raccolte per non azzerare consumi legacy sconosciuti. Usare i
    dati già acquisiti con provenienza originale; non falsificare l'acquisizione.

@@ -126,8 +126,9 @@ protocollo di addestramento C o dell'holdout.
   pesanti. Non dedurre da questo un permesso per import giornalieri, training
   o redistribuzione. Il percorso Nightly corrente usa `NightlyCsvCache`, con
   prenotazioni persistenti condivise: al massimo due raccolte in sette giorni,
-  almeno 84 ore dopo una raccolta riuscita. Tentativi falliti o interrotti
-  consumano la prenotazione; il passaggio da una cache senza storico attestato
+  almeno 84 ore dopo una raccolta riuscita. Un tentativo che non ottiene alcun file
+  non consuma una delle due raccolte: si riprova dopo 24 ore, entro quattro tentativi
+  in sette giorni. Un tentativo interrotto o parziale la consuma; il passaggio da una cache senza storico attestato
   impone una prima attesa di sette giorni. Questo limite tecnico non certifica
   diritti ulteriori o richieste compiute da altri client. I probe non aggirano HTTP429.
 - [API-Football](https://www.api-football.com/terms) e

@@ -11,6 +11,17 @@ const CODES = { 'Serie A': 'I1', 'Premier League': 'E0', 'La Liga': 'SP1', Bunde
 const TABLES = ['matches', 'teams', 'referees', 'model_params'];
 const FROM = process.argv[2] ?? '2026-11-05', TO = process.argv[3] ?? '2026-12-10';
 
+// The site asks for at most two automated downloads a week: reuse the local copy for 84 hours.
+async function cachedCsv(code) {
+  const file = path.join(ROOT, 'artifacts/model-a-cards/csv', `${code}-2627.csv`);
+  if (fs.existsSync(file) && Date.now() - fs.statSync(file).mtimeMs < 84 * 3600_000) return fs.readFileSync(file, 'utf8');
+  const response = await fetch(`https://football-data.co.uk/mmz4281/2627/${code}.csv`, { redirect: 'error', signal: AbortSignal.timeout(20000) });
+  if (!response.ok) throw new Error(`csv_${code}_${response.status}`);
+  const text = await response.text();
+  fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text);
+  return text;
+}
+
 async function main() {
   const url = env('TURSO_DATABASE_URL'), token = env('TURSO_WATCHDOG_READONLY_TOKEN');
   if (!url || !token) throw new Error('read-only credentials missing');
@@ -46,9 +57,7 @@ async function main() {
   process.env.TURSO_AUTH_TOKEN = 'local-copy';
   const observed = new Map();
   for (const [league, code] of Object.entries(CODES)) {
-    const response = await fetch(`https://football-data.co.uk/mmz4281/2627/${code}.csv`, { redirect: 'error', signal: AbortSignal.timeout(20000) });
-    if (!response.ok) throw new Error(`csv_${code}_${response.status}`);
-    for (const r of parseFootballDataCsv(await response.text())) {
+    for (const r of parseFootballDataCsv(await cachedCsv(code))) {
       const cards = [r.homeYellowCards ?? r.homeYellow, r.awayYellowCards ?? r.awayYellow, r.homeRedCards ?? r.homeRed, r.awayRedCards ?? r.awayRed];
       if (cards.every((v) => Number.isFinite(v))) observed.set([league, r.date, canonicalTeamName(r.homeTeam), canonicalTeamName(r.awayTeam)].join('|'),
         cards[0] + cards[1] + 2 * (cards[2] + cards[3]));

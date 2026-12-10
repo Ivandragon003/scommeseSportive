@@ -40,13 +40,31 @@ test('cache schemas never bootstrap implicitly and support an explicitly shared 
   } finally {client.close();}
 });
 
-test('pending and failed collection attempts consume the shared rolling budget',async()=>{
+const age=(client,id,hours)=>client.execute({sql:"UPDATE nightly_csv_attempts SET requested_at=strftime('%Y-%m-%dT%H:%M:%fZ','now',?),finished_at=strftime('%Y-%m-%dT%H:%M:%fZ','now',?) WHERE id=?",args:[`-${hours} hours`,`-${hours} hours`,id]});
+
+test('an attempt without any file waits 24 hours and does not use one of the two weekly downloads',async()=>{
   const {client,cache}=await fixture();
   try {
-    const a=await cache.reserve(2026); assert.ok(a); assert.equal(await cache.reserve(2026),null);
+    const a=await cache.reserve(2026); assert.ok(a); assert.equal(await cache.reserve(2026),null); // pending
     await cache.finish(a,2026,[]);
-    const b=await cache.reserve(2026); assert.ok(b); await cache.finish(b,2026,[]);
-    assert.equal(await cache.reserve(2025),null);
+    assert.equal(await cache.reserve(2026),null);
+    await age(client,a,25);
+    const b=await cache.reserve(2026); assert.ok(b); await cache.finish(b,2026,[]); await age(client,b,24.5);
+    // The December 2026 case: two failed attempts must not block the next one for a week.
+    const fetcher=async url=>new Response(testCsv(/\/([^/]+)\.csv$/.exec(url)[1]));
+    const c=await collectNightlyCsv({cache,season:2026,fetcher}); assert.equal(c.successful,5);
+    assert.equal(await cache.reserve(2026),null);
+  } finally {client.close();}
+});
+
+test('repeated failures stay within four attempts a week and interrupted ones count as downloads',async()=>{
+  const {client,cache}=await fixture();
+  try {
+    for (const hours of [150,120,90,60]) { const id=await cache.reserve(2026); assert.ok(id); await cache.finish(id,2026,[]); await age(client,id,hours); }
+    assert.equal(await cache.reserve(2026),null);
+    await client.execute('DELETE FROM nightly_csv_attempts');
+    for (const hours of [100,50]) { const id=await cache.reserve(2026); assert.ok(id); await age(client,id,hours); }
+    assert.equal(await cache.reserve(2026),null);
   } finally {client.close();}
 });
 
@@ -116,7 +134,7 @@ test('an HTTP 200 error page does not become a successful collection',async()=>{
     const result=await collectNightlyCsv({cache,season:2026,fetcher:async()=>new Response('<html>error</html>')});
     assert.equal(result.successful,0); assert.equal(result.reason,'collection_incomplete');
     assert.equal((await client.execute('SELECT status FROM nightly_csv_attempts')).rows[0].status,'failure');
-    assert.ok(await cache.reserve(2026));
+    assert.equal(await cache.read(2026,'I1'),null);
   } finally {client.close();}
 });
 
