@@ -320,6 +320,14 @@ else
   echo "New virtual A/C registrations disabled. RESEARCH_NIGHTLY_ENABLED=false."
 fi
 
+# A-prezzo reads only the quotes saved above and never changes A/C inputs. A failure is a warning, not a data gate.
+if [[ "${A_PRICE_ENABLED:-false}" == "true" ]]; then
+  echo "Running A-prezzo proposals and settlement..."
+  if ! (cd "$BACKEND_DIR" && timeout 300 node scripts/a-price-nightly.js); then
+    echo "::warning::A-prezzo step failed. A/C Nightly results are unaffected."
+  fi
+fi
+
 if (( ${#REQUIRED_SYNC_FAILURES[@]} == 0 )) && [[ "$NIGHTLY_SOURCE_MODE" == "primary" ]]; then
   echo "Running learning review sync..."
   post_json \

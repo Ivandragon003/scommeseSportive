@@ -296,6 +296,47 @@ riaprire il consiglio aggiornato, senza modificare lo storico.
 Le route legacy di budget/giocata non possono essere usate per indirizzare
 silenziosamente una scrittura verso A o C; usare le API dedicate.
 
+### A-prezzo
+
+Strategia di prezzo registrata nel portafoglio A, con regole congelate nel
+[protocollo](../../backend/experiments/a-price/PROTOCOLLO.md). Non usa le
+probabilità del modello A. Per ogni partita con foglio Pinnacle completo propone
+l'esito più probabile secondo Pinnacle senza margine (Shin) fra 1X2 e
+Over/Under 2,5, con quota minima = quota giusta × 0,99 (almeno 1,30). L'esito
+non dipende da nessun prezzo bookmaker, così si controlla a mano su Eurobet,
+che non è in The Odds API. Accanto sono indicati i marchi con concessione ADM
+della regione `eu` che raggiungono la quota minima, con il **sito estero** da
+cui viene il prezzo (es. `williamhill (.com)`): non è mai attribuito al sito
+`.it`. Betfair Exchange è escluso (quote lorde di commissione).
+
+- Il passo `backend/scripts/a-price-nightly.js` gira dopo la Nightly A/C solo
+  con la variabile di repository `A_PRICE_ENABLED=true`. Legge le quote già
+  salvate in `research_execution_inputs`, senza chiamate al provider e senza
+  cambiare gli input di A o C; un suo errore è un avviso, non un blocco.
+- Giocata automatica nel portafoglio A (1% del patrimonio) solo se `sport888`
+  raggiunge la quota minima, alla quota di 888; le altre proposte restano
+  senza importo, come confronto. Liquidazione sul risultato ufficiale.
+- Chiusura Pinnacle (riferimento principale): il workflow
+  `a-price-closing.yml`, attivo con la stessa variabile, circa 10 minuti prima
+  del calcio d'inizio chiede `h2h,totals` con `bookmakers=pinnacle` per lega
+  e orario, solo per le partite con una proposta, con cambio automatico fra
+  le chiavi (2 crediti a richiesta, circa 200 crediti al mese). Per
+  Over/Under vale solo se la linea principale di Pinnacle è 2,5.
+- Chiusura dai CSV (riferimento secondario, zero crediti): per ogni proposta
+  conclusa si salva una volta la probabilità di chiusura dai CSV
+  football-data salvati dalla Nightly, Pinnacle se presente, altrimenti
+  media dei bookmaker (nel 2026/27 le colonne Pinnacle mancano).
+- `GET /api/a-price/proposals` e `POST /api/a-price/proposals/:id/manual-bets`:
+  la pagina Giocate mostra tutte le proposte e registra la giocata reale su
+  qualsiasi proposta (sito `.it`, quota presa, importo), senza movimenti sul
+  portafoglio virtuale.
+- `node backend/scripts/a-price-measure.js` (sola lettura): rendimento e CLV
+  delle giocate automatiche e manuali contro le due chiusure; dopo 4 settimane anche la differenza
+  fra quota `.it` presa e prezzo estero dello stesso marchio.
+
+Evidenza storica e limiti: [confronto delle strategie](../../backend/experiments/a-strategy-comparison/).
+Nessun vantaggio sul rendimento è dimostrato.
+
 ## Diagnosi e manutenzione
 
 L'import alternativo della Nightly è opt-in e richiede target/mapping verificati

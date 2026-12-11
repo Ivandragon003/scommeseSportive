@@ -9,6 +9,7 @@ import {
   WalletModelFilter, WalletModelPicker, walletMoney, walletPercent,
 } from './AppWallets';
 import ModelBadge from './ModelBadge';
+import APriceProposals from './APriceProposals';
 import QualityFilters from './QualityFilters';
 import { AppSelect } from '../../components/common/AppSelect';
 
@@ -75,6 +76,7 @@ export function WalletBetsPage({ legacy }: { legacy?: React.ReactNode }) {
         : undefined} />
       {data.bets.truncated && <p role="status">Mostrate fino a {data.bets.rows.length} delle {data.bets.total} giocate, prima dei filtri modello e stato. I riepiloghi comprendono l’intero periodo.</p>}
     </>}
+    <APriceProposals />
     <LegacyArea>{legacy}</LegacyArea>
   </div>;
 }

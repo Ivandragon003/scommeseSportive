@@ -8,6 +8,7 @@ import { inspectPendingResearchSettlements, settleResearchBets } from '../resear
 import { paperBetOverview, settlePaperModelBets } from '../research/PaperModelBetLedger';
 import { ChallengerPreviewService } from '../research/ChallengerPreviewService';
 import { ManualModelBetService, ManualModelActionError } from '../services/ManualModelBetService';
+import { APriceService, APriceActionError } from '../research/APriceService';
 import { MatchResultsRefreshService } from '../services/MatchResultsRefreshService';
 import { MatchResultsMaintenanceService } from '../services/MatchResultsMaintenanceService';
 import { buildOperationalStatus } from '../services/OperationalStatusService';
@@ -2172,6 +2173,20 @@ for (const [path, action] of [['/wallets/bets/manual', 'place'], ['/wallets/oppo
     }
   });
 }
+
+// A-prezzo: proposals come only from the Nightly step; the user records the real Italian bet here.
+router.get('/a-price/proposals', async (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try { return res.json({ success: true, data: await new APriceService(db.research).list() }); }
+  catch { return res.status(503).json({ success: false, error: 'Proposte A-prezzo temporaneamente non disponibili.' }); }
+});
+router.post('/a-price/proposals/:id/manual-bets', async (req: Request, res: Response) => {
+  try { return res.json({ success: true, data: await new APriceService(db.research).recordManual(req.params.id, req.body) }); }
+  catch (error) {
+    return res.status(error instanceof APriceActionError ? error.status : 503).json({ success: false,
+      error: error instanceof APriceActionError ? error.message : 'Registrazione A-prezzo temporaneamente non disponibile.' });
+  }
+});
 
 router.get('/research/settlements/pending', async (_req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-store');
