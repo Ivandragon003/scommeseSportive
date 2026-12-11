@@ -200,3 +200,16 @@ non si può fare su un unico sito; Eurobet ha margini più alti di Bet365.
 Nessuna modifica all'interfaccia. **Non riproporre** senza dati nuovi: quote
 reali di apertura e chiusura del bookmaker effettivamente giocabile, raccolte
 in anticipo e valutate con più metodi di rimozione del margine.
+
+## Modello A: selezione e puntata nel replay 2023/24–2025/26
+
+Confronto in sola lettura dell'11 dicembre 2026 sulle stesse 3.523 partite del replay cronologico, con regole congelate prima dei risultati ([protocolli e script](../backend/experiments/a-strategy-comparison/), [riepilogo](performance/a-strategy-comparison-2026-12-11.md)). Prezzi di apertura; la "migliore quota" non si gioca su un solo sito.
+
+| Strategia | Bet365: giocate · rendimento a puntata fissa · CLV | Puntata dinamica da 1.000 €, Bet365: capitale finale · calo massimo |
+|---|---|---|
+| A precedente (blending 0,50 + 0,35 × qualità, soglie EV) | 2.641 · −10,9% [−16,8; −4,5] · −6,4% | **44 €** · 959 € (96%) |
+| A attuale (peso del modello 0,05) | 3 · non leggibile | 1.007 € · 3 € |
+| Esito più probabile per A, fino al 7% sotto la quota giusta del modello (3a) | 2.326 · −5,2% [−9,1; −1,5] · −4,4% | 342 € · 769 € |
+| Esito più probabile per A, quota ≥ giusta Pinnacle (3b) | 20 · non leggibile | 974 € · 103 € |
+
+**Non adottati:** la selezione del modello precedente e la variante 3a perdono con puntata fissa e con la puntata dinamica. La puntata dinamica del motore precedente (quarto di Kelly con tetto 4%, moltiplicatore di confidenza, sconto per incertezza e penalità di rischio, con incertezza 0,697 e contesto 0,228 fissati alle mediane di produzione) peggiora il modello precedente: rendimento −16,0% invece di −10,9%, perché punta di più dove A vede un valore apparente che il mercato smentisce. Solo la 3b con la migliore quota fra tutti i bookmaker cresce (718 giocate, 1.509 € da 1.000 €, CLV +1,4% [+0,8; +2,0], rendimento non dimostrato); scegliere l'esito con Pinnacle invece che con A non la peggiora (controllo appaiato, differenza non dimostrata e a sfavore di A). **Non riproporre** la selezione del modello precedente né una puntata Kelly sulle sue probabilità senza un modello che batta il mercato. La strategia di prezzo adottata è `A-prezzo` ([protocollo](../backend/experiments/a-price/PROTOCOLLO.md)), che non usa le probabilità di A.

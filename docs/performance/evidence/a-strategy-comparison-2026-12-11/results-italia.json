@@ -1,0 +1,1005 @@
+{
+ "protocolSha256": {
+  "PROTOCOLLO.md": "ddb6339e2d1c4ede1f6b2dc431bfaaeba04e55b94a38bb7cb0f62a8f1200178b",
+  "PROTOCOLLO-3B-ITALIA.md": "c94df9c526d0a85fc0b46c0e452202ed84e17ea72f22786c6d7acf524b7e03ef"
+ },
+ "calibration": {
+  "2023/2024": "Platt fit sul 2022/23",
+  "2024/2025": "ricetta congelata in produzione (fit 2023/24)",
+  "2025/2026": "ricetta congelata in produzione (fit 2023/24)"
+ },
+ "scope": {
+  "evaluatedMatches": 3523,
+  "replayMatchesPerSeason": {
+   "2023/2024": 1408,
+   "2024/2025": 1408,
+   "2025/2026": 707
+  },
+  "italianBooksCsv": [
+   "B365",
+   "BW",
+   "WH",
+   "B365 (Over/Under 2,5)"
+  ]
+ },
+ "check1": {
+  "3b-A|Migliore quota (Max)": {
+   "total": {
+    "bets": 718,
+    "meanOdds": 1.7274930362116994,
+    "winRate": 0.6253481894150418,
+    "expectedWinRateStrategy": 0.5997828687733759,
+    "expectedWinRatePinnacleClose": 0.6027648999766527,
+    "roi": 0.05231197771587743,
+    "roiCi95": [
+     -0.009283333333333343,
+     0.1147969564713221
+    ],
+    "roiVerdict": "non dimostrato",
+    "clv": 0.013613075434754292,
+    "clvCi95": [
+     0.008410290022900042,
+     0.020385893187492392
+    ],
+    "clvVerdict": "positivo",
+    "profitUnits": 37.559999999999995,
+    "maxDrawdownUnits": 9.670000000000009,
+    "byOutcome": {
+     "homeWin": 275,
+     "draw": 0,
+     "awayWin": 86,
+     "over25": 139,
+     "under25": 218
+    }
+   },
+   "league": {
+    "Bundesliga": {
+     "bets": 82,
+     "meanOdds": 1.7509756097560973,
+     "winRate": 0.6219512195121951,
+     "expectedWinRateStrategy": 0.6287083354961223,
+     "expectedWinRatePinnacleClose": 0.6073490580276434,
+     "roi": 0.010121951219512199,
+     "roiCi95": [
+      -0.1683951851851852,
+      0.1776630869130869
+     ],
+     "roiVerdict": "non dimostrato",
+     "clv": 0.007444327289715159,
+     "clvCi95": [
+      -0.005582990554045399,
+      0.021003527564948096
+     ],
+     "clvVerdict": "non dimostrato",
+     "profitUnits": 0.8300000000000003,
+     "maxDrawdownUnits": 9.370000000000001,
+     "byOutcome": {
+      "homeWin": 29,
+      "draw": 0,
+      "awayWin": 12,
+      "over25": 35,
+      "under25": 6
+     }
+    },
+    "La Liga": {
+     "bets": 186,
+     "meanOdds": 1.688279569892473,
+     "winRate": 0.6935483870967742,
+     "expectedWinRateStrategy": 0.5822675457683522,
+     "expectedWinRatePinnacleClose": 0.614389831395468,
+     "roi": 0.1500537634408602,
+     "roiCi95": [
+      0.027386849607982898,
+      0.26425195961106945
+     ],
+     "roiVerdict": "positivo",
+     "clv": 0.019065205019571103,
+     "clvCi95": [
+      0.01108480082825299,
+      0.02695500199285015
+     ],
+     "clvVerdict": "positivo",
+     "profitUnits": 27.909999999999997,
+     "maxDrawdownUnits": 6.0,
+     "byOutcome": {
+      "homeWin": 71,
+      "draw": 0,
+      "awayWin": 15,
+      "over25": 24,
+      "under25": 76
+     }
+    },
+    "Ligue 1": {
+     "bets": 129,
+     "meanOdds": 1.7416279069767444,
+     "winRate": 0.5271317829457365,
+     "expectedWinRateStrategy": 0.6022381988208165,
+     "expectedWinRatePinnacleClose": 0.5934712174946051,
+     "roi": -0.1078294573643411,
+     "roiCi95": [
+      -0.26031622596153847,
+      0.057674303519061484
+     ],
+     "roiVerdict": "non dimostrato",
+     "clv": 0.010927746415691346,
+     "clvCi95": [
+      0.0010878856116247888,
+      0.020087386967867275
+     ],
+     "clvVerdict": "positivo",
+     "profitUnits": -13.910000000000002,
+     "maxDrawdownUnits": 18.719999999999995,
+     "byOutcome": {
+      "homeWin": 59,
+      "draw": 0,
+      "awayWin": 10,
+      "over25": 21,
+      "under25": 39
+     }
+    },
+    "Premier League": {
+     "bets": 114,
+     "meanOdds": 1.7481578947368421,
+     "winRate": 0.5701754385964912,
+     "expectedWinRateStrategy": 0.5977574503943054,
+     "expectedWinRatePinnacleClose": 0.5929921260306106,
+     "roi": -0.022807017543859654,
+     "roiCi95": [
+      -0.1838637218045113,
+      0.14317658730158714
+     ],
+     "roiVerdict": "non dimostrato",
+     "clv": -0.00032523256606977765,
+     "clvCi95": [
+      -0.009258933008758938,
+      0.009581652841229625
+     ],
+     "clvVerdict": "non dimostrato",
+     "profitUnits": -2.6000000000000005,
+     "maxDrawdownUnits": 10.21,
+     "byOutcome": {
+      "homeWin": 39,
+      "draw": 0,
+      "awayWin": 22,
+      "over25": 41,
+      "under25": 12
+     }
+    },
+    "Serie A": {
+     "bets": 207,
+     "meanOdds": 1.7332367149758452,
+     "winRate": 0.6570048309178744,
+     "expectedWinRateStrategy": 0.6036481920910738,
+     "expectedWinRatePinnacleClose": 0.601677185319416,
+     "roi": 0.12236714975845411,
+     "roiCi95": [
+      0.01344482046850999,
+      0.23326991869918692
+     ],
+     "roiVerdict": "positivo",
+     "clv": 0.020507354665045812,
+     "clvCi95": [
+      0.007439279720082149,
+      0.04024198009198608
+     ],
+     "clvVerdict": "positivo",
+     "profitUnits": 25.330000000000002,
+     "maxDrawdownUnits": 9.560000000000002,
+     "byOutcome": {
+      "homeWin": 77,
+      "draw": 0,
+      "awayWin": 27,
+      "over25": 18,
+      "under25": 85
+     }
+    }
+   },
+   "season": {
+    "2023/2024": {
+     "bets": 399,
+     "meanOdds": 1.7095238095238097,
+     "winRate": 0.6390977443609023,
+     "expectedWinRateStrategy": 0.5955021180597647,
+     "expectedWinRatePinnacleClose": 0.6050195658311242,
+     "roi": 0.06822055137844611,
+     "roiCi95": [
+      -0.00924648855874771,
+      0.1481956110705151
+     ],
+     "roiVerdict": "non dimostrato",
+     "clv": 0.011706118627478296,
+     "clvCi95": [
+      0.006427762225332007,
+      0.01707359498045645
+     ],
+     "clvVerdict": "positivo",
+     "profitUnits": 27.22,
+     "maxDrawdownUnits": 8.23,
+     "byOutcome": {
+      "homeWin": 160,
+      "draw": 0,
+      "awayWin": 31,
+      "over25": 72,
+      "under25": 136
+     }
+    },
+    "2024/2025": {
+     "bets": 278,
+     "meanOdds": 1.7010071942446043,
+     "winRate": 0.6223021582733813,
+     "expectedWinRateStrategy": 0.6077670592171368,
+     "expectedWinRatePinnacleClose": 0.6068331314990283,
+     "roi": 0.037338129496402875,
+     "roiCi95": [
+      -0.07004248343598678,
+      0.13997917810492974
+     ],
+     "roiVerdict": "non dimostrato",
+     "clv": 0.009548322570958938,
+     "clvCi95": [
+      0.0027877542932167884,
+      0.016132696602640707
+     ],
+     "clvVerdict": "positivo",
+     "profitUnits": 10.379999999999999,
+     "maxDrawdownUnits": 9.669999999999995,
+     "byOutcome": {
+      "homeWin": 106,
+      "draw": 0,
+      "awayWin": 46,
+      "over25": 61,
+      "under25": 65
+     }
+    },
+    "2025/2026": {
+     "bets": 41,
+     "meanOdds": 2.081951219512195,
+     "winRate": 0.5121951219512195,
+     "expectedWinRateStrategy": 0.587305175879848,
+     "expectedWinRatePinnacleClose": 0.5532385575582506,
+     "roi": -0.0009756097560975347,
+     "roiCi95": [
+      -0.29411085858585856,
+      0.3021295546558703
+     ],
+     "roiVerdict": "non dimostrato",
+     "clv": 0.0597320281722721,
+     "clvCi95": [
+      0.005826977455539602,
+      0.14864929560549134
+     ],
+     "clvVerdict": "positivo",
+     "profitUnits": -0.039999999999998925,
+     "maxDrawdownUnits": 4.34,
+     "byOutcome": {
+      "homeWin": 9,
+      "draw": 0,
+      "awayWin": 9,
+      "over25": 6,
+      "under25": 17
+     }
+    }
+   }
+  },
+  "3b-P|Migliore quota (Max)": {
+   "total": {
+    "bets": 870,
+    "meanOdds": 1.6665862068965516,
+    "winRate": 0.6551724137931034,
+    "expectedWinRateStrategy": 0.5693758737506301,
+    "expectedWinRatePinnacleClose": 0.6187329154861627,
+    "roi": 0.07686206896551724,
+    "roiCi95": [
+     0.019801103714594155,
+     0.13157251875691567
+    ],
+    "roiVerdict": "positivo",
+    "clv": 0.013262255422271201,
+    "clvCi95": [
+     0.00845607269248091,
+     0.01890085531583348
+    ],
+    "clvVerdict": "positivo",
+    "profitUnits": 66.87,
+    "maxDrawdownUnits": 9.100000000000016,
+    "byOutcome": {
+     "homeWin": 342,
+     "draw": 0,
+     "awayWin": 149,
+     "over25": 126,
+     "under25": 253
+    }
+   },
+   "league": {
+    "Bundesliga": {
+     "bets": 108,
+     "meanOdds": 1.6926851851851852,
+     "winRate": 0.6203703703703703,
+     "expectedWinRateStrategy": 0.5981389690584635,
+     "expectedWinRatePinnacleClose": 0.6169053422551407,
+     "roi": -0.006851851851851858,
+     "roiCi95": [
+      -0.16644396788990826,
+      0.14268623737373734
+     ],
+     "roiVerdict": "non dimostrato",
+     "clv": 0.0052742446648842665,
+     "clvCi95": [
+      -0.004787178653696066,
+      0.016850906877266526
+     ],
+     "clvVerdict": "non dimostrato",
+     "profitUnits": -0.7400000000000007,
+     "maxDrawdownUnits": 12.920000000000002,
+     "byOutcome": {
+      "homeWin": 39,
+      "draw": 0,
+      "awayWin": 19,
+      "over25": 35,
+      "under25": 15
+     }
+    },
+    "La Liga": {
+     "bets": 201,
+     "meanOdds": 1.6397014925373137,
+     "winRate": 0.7213930348258707,
+     "expectedWinRateStrategy": 0.5658072135902422,
+     "expectedWinRatePinnacleClose": 0.6302127854944567,
+     "roi": 0.17577114427860696,
+     "roiCi95": [
+      0.06613036972497915,
+      0.2807111589389965
+     ],
+     "roiVerdict": "positivo",
+     "clv": 0.02023335170692911,
+     "clvCi95": [
+      0.013125765239583465,
+      0.02733710484861305
+     ],
+     "clvVerdict": "positivo",
+     "profitUnits": 35.33,
+     "maxDrawdownUnits": 5.640000000000001,
+     "byOutcome": {
+      "homeWin": 72,
+      "draw": 0,
+      "awayWin": 24,
+      "over25": 18,
+      "under25": 87
+     }
+    },
+    "Ligue 1": {
+     "bets": 162,
+     "meanOdds": 1.6850000000000003,
+     "winRate": 0.5740740740740741,
+     "expectedWinRateStrategy": 0.5620132737913751,
+     "expectedWinRatePinnacleClose": 0.6104927759881682,
+     "roi": -0.039753086419753086,
+     "roiCi95": [
+      -0.17344667088657673,
+      0.10011966855087359
+     ],
+     "roiVerdict": "non dimostrato",
+     "clv": 0.013785338040102027,
+     "clvCi95": [
+      0.004316221451269021,
+      0.02339538602210517
+     ],
+     "clvVerdict": "positivo",
+     "profitUnits": -6.4399999999999995,
+     "maxDrawdownUnits": 17.09,
+     "byOutcome": {
+      "homeWin": 74,
+      "draw": 0,
+      "awayWin": 27,
+      "over25": 19,
+      "under25": 42
+     }
+    },
+    "Premier League": {
+     "bets": 150,
+     "meanOdds": 1.6575333333333333,
+     "winRate": 0.6333333333333333,
+     "expectedWinRateStrategy": 0.5628062956088136,
+     "expectedWinRatePinnacleClose": 0.6199951607864654,
+     "roi": 0.024466666666666668,
+     "roiCi95": [
+      -0.11159247709335024,
+      0.15327897565397558
+     ],
+     "roiVerdict": "non dimostrato",
+     "clv": 0.0003228014196580387,
+     "clvCi95": [
+      -0.008181771886813015,
+      0.008595386905704074
+     ],
+     "clvVerdict": "non dimostrato",
+     "profitUnits": 3.67,
+     "maxDrawdownUnits": 7.79,
+     "byOutcome": {
+      "homeWin": 56,
+      "draw": 0,
+      "awayWin": 36,
+      "over25": 40,
+      "under25": 18
+     }
+    },
+    "Serie A": {
+     "bets": 249,
+     "meanOdds": 1.6704417670682732,
+     "winRate": 0.6827309236947792,
+     "expectedWinRateStrategy": 0.5685287424802034,
+     "expectedWinRatePinnacleClose": 0.6148593807107128,
+     "roi": 0.14076305220883534,
+     "roiCi95": [
+      0.03895196914998357,
+      0.23958395315573033
+     ],
+     "roiVerdict": "positivo",
+     "clv": 0.01855419728927895,
+     "clvCi95": [
+      0.007066564276704789,
+      0.03631816210099864
+     ],
+     "clvVerdict": "positivo",
+     "profitUnits": 35.05,
+     "maxDrawdownUnits": 7.100000000000001,
+     "byOutcome": {
+      "homeWin": 101,
+      "draw": 0,
+      "awayWin": 43,
+      "over25": 14,
+      "under25": 91
+     }
+    }
+   },
+   "season": {
+    "2023/2024": {
+     "bets": 502,
+     "meanOdds": 1.6663147410358565,
+     "winRate": 0.6593625498007968,
+     "expectedWinRateStrategy": 0.5673461821554643,
+     "expectedWinRatePinnacleClose": 0.6159121430214101,
+     "roi": 0.08183266932270919,
+     "roiCi95": [
+      0.006725101626016267,
+      0.15467273941932677
+     ],
+     "roiVerdict": "positivo",
+     "clv": 0.010411647402463893,
+     "clvCi95": [
+      0.0056354081382899626,
+      0.015313543918227632
+     ],
+     "clvVerdict": "positivo",
+     "profitUnits": 41.08000000000001,
+     "maxDrawdownUnits": 8.729999999999999,
+     "byOutcome": {
+      "homeWin": 195,
+      "draw": 0,
+      "awayWin": 76,
+      "over25": 77,
+      "under25": 154
+     }
+    },
+    "2024/2025": {
+     "bets": 328,
+     "meanOdds": 1.6379573170731707,
+     "winRate": 0.6615853658536586,
+     "expectedWinRateStrategy": 0.5742203615664251,
+     "expectedWinRatePinnacleClose": 0.6261771148448169,
+     "roi": 0.0750609756097561,
+     "roiCi95": [
+      -0.015305597943575496,
+      0.16287074935172074
+     ],
+     "roiVerdict": "non dimostrato",
+     "clv": 0.012314040528571508,
+     "clvCi95": [
+      0.006370049396355812,
+      0.018543152606521104
+     ],
+     "clvVerdict": "positivo",
+     "profitUnits": 24.619999999999997,
+     "maxDrawdownUnits": 9.099999999999998,
+     "byOutcome": {
+      "homeWin": 132,
+      "draw": 0,
+      "awayWin": 66,
+      "over25": 43,
+      "under25": 87
+     }
+    },
+    "2025/2026": {
+     "bets": 40,
+     "meanOdds": 1.90475,
+     "winRate": 0.55,
+     "expectedWinRateStrategy": 0.5551237031804425,
+     "expectedWinRatePinnacleClose": 0.5930911751778442,
+     "roi": 0.029250000000000005,
+     "roiCi95": [
+      -0.28855290046143706,
+      0.39543306096794456
+     ],
+     "roiVerdict": "non dimostrato",
+     "clv": 0.056812748199190376,
+     "clvCi95": [
+      0.0029357370542204236,
+      0.15848099785140785
+     ],
+     "clvVerdict": "positivo",
+     "profitUnits": 1.1700000000000002,
+     "maxDrawdownUnits": 7.9,
+     "byOutcome": {
+      "homeWin": 15,
+      "draw": 0,
+      "awayWin": 7,
+      "over25": 6,
+      "under25": 12
+     }
+    }
+   }
+  },
+  "appaiato A-P|Migliore quota (Max)": {
+   "profit": {
+    "meanPerMatch": -0.00831961396537042,
+    "ci95": [
+     -0.018746624573083202,
+     0.0015658281864177849
+    ],
+    "verdict": "non dimostrato",
+    "totalUnits": -29.309999999999995
+   },
+   "clv": {
+    "meanPerMatch": -0.0005007022580818518,
+    "ci95": [
+     -0.0012166429288709263,
+     0.00022012561772012643
+    ],
+    "verdict": "non dimostrato",
+    "totalUnits": -1.763974055222364
+   },
+   "overlap": {
+    "stessoEsito": {
+     "bets": 572,
+     "meanOdds": 1.658723776223776,
+     "winRate": 0.6468531468531469,
+     "expectedWinRateStrategy": 0.6027553169625707,
+     "expectedWinRatePinnacleClose": 0.6244072656579884,
+     "roi": 0.05458041958041958,
+     "roiCi95": [
+      -0.013530492709904472,
+      0.12239051225012189
+     ],
+     "roiVerdict": "non dimostrato",
+     "clv": 0.014431415945584706,
+     "clvCi95": [
+      0.008054662278235133,
+      0.021750417440907697
+     ],
+     "clvVerdict": "positivo",
+     "profitUnits": 31.22,
+     "maxDrawdownUnits": 8.7,
+     "byOutcome": {
+      "homeWin": 225,
+      "draw": 0,
+      "awayWin": 62,
+      "over25": 100,
+      "under25": 185
+     }
+    },
+    "esitoDiverso_A": {
+     "bets": 43,
+     "meanOdds": 1.8709302325581392,
+     "winRate": 0.6046511627906976,
+     "expectedWinRateStrategy": 0.5837022519503329,
+     "expectedWinRatePinnacleClose": 0.5449419988290367,
+     "roi": 0.12046511627906976,
+     "roiCi95": [
+      -0.15339024390243908,
+      0.3854293817356774
+     ],
+     "roiVerdict": "non dimostrato",
+     "clv": 0.011310041419862145,
+     "clvCi95": [
+      -0.006876198082482608,
+      0.029556450359173227
+     ],
+     "clvVerdict": "non dimostrato",
+     "profitUnits": 5.18,
+     "maxDrawdownUnits": 3.33,
+     "byOutcome": {
+      "homeWin": 14,
+      "draw": 0,
+      "awayWin": 2,
+      "over25": 18,
+      "under25": 9
+     }
+    },
+    "esitoDiverso_P": {
+     "bets": 43,
+     "meanOdds": 1.6918604651162787,
+     "winRate": 0.6976744186046512,
+     "expectedWinRateStrategy": 0.5173043654901961,
+     "expectedWinRatePinnacleClose": 0.599068904873957,
+     "roi": 0.1718604651162791,
+     "roiCi95": [
+      -0.06547062084257203,
+      0.3944554263565891
+     ],
+     "roiVerdict": "non dimostrato",
+     "clv": 0.0038285632387309748,
+     "clvCi95": [
+      -0.007105500413554618,
+      0.014086724628614922
+     ],
+     "clvVerdict": "non dimostrato",
+     "profitUnits": 7.390000000000001,
+     "maxDrawdownUnits": 2.29,
+     "byOutcome": {
+      "homeWin": 13,
+      "draw": 0,
+      "awayWin": 13,
+      "over25": 10,
+      "under25": 7
+     }
+    },
+    "soloA": {
+     "bets": 103,
+     "meanOdds": 2.049514563106796,
+     "winRate": 0.5145631067961165,
+     "expectedWinRateStrategy": 0.5899889479886331,
+     "expectedWinRatePinnacleClose": 0.5067158861865889,
+     "roi": 0.011262135922330094,
+     "roiCi95": [
+      -0.1795076179948092,
+      0.20164229368932038
+     ],
+     "roiVerdict": "non dimostrato",
+     "clv": 0.010029965633252964,
+     "clvCi95": [
+      -0.0026064995435297494,
+      0.023388086729748746
+     ],
+     "clvVerdict": "non dimostrato",
+     "profitUnits": 1.1599999999999997,
+     "maxDrawdownUnits": 6.61,
+     "byOutcome": {
+      "homeWin": 36,
+      "draw": 0,
+      "awayWin": 22,
+      "over25": 21,
+      "under25": 24
+     }
+    },
+    "soloP": {
+     "bets": 255,
+     "meanOdds": 1.6799607843137256,
+     "winRate": 0.6666666666666666,
+     "expectedWinRateStrategy": 0.5032818868407033,
+     "expectedWinRatePinnacleClose": 0.6093204612039687,
+     "roi": 0.1108235294117647,
+     "roiCi95": [
+      0.009359416252225696,
+      0.21443262195121948
+     ],
+     "roiVerdict": "positivo",
+     "clv": 0.012230447361710039,
+     "clvCi95": [
+      0.005103395789627148,
+      0.019206356296268618
+     ],
+     "clvVerdict": "positivo",
+     "profitUnits": 28.259999999999998,
+     "maxDrawdownUnits": 5.429999999999998,
+     "byOutcome": {
+      "homeWin": 104,
+      "draw": 0,
+      "awayWin": 74,
+      "over25": 16,
+      "under25": 61
+     }
+    }
+   }
+  },
+  "3b-A|Migliore quota italiana (B365/BW/WH)": {
+   "total": {
+    "bets": 41,
+    "meanOdds": 2.4585365853658536,
+    "winRate": 0.43902439024390244,
+    "expectedWinRateStrategy": 0.533167066195973,
+    "expectedWinRatePinnacleClose": 0.5031242222354602,
+    "roi": -0.07560975609756097,
+    "roiCi95": [
+     -0.46170950594121335,
+     0.33207499999999984
+    ],
+    "roiVerdict": "non dimostrato",
+    "clv": 0.0239635115781568,
+    "clvCi95": [
+     0.0022006221803449505,
+     0.049977148647186116
+    ],
+    "clvVerdict": "positivo",
+    "profitUnits": -3.0999999999999996,
+    "maxDrawdownUnits": 7.91,
+    "byOutcome": {
+     "homeWin": 19,
+     "draw": 0,
+     "awayWin": 8,
+     "over25": 0,
+     "under25": 14
+    }
+   },
+   "league": {
+    "Bundesliga": {
+     "bets": 8,
+     "note": "meno di 20 giocate"
+    },
+    "La Liga": {
+     "bets": 11,
+     "note": "meno di 20 giocate"
+    },
+    "Ligue 1": {
+     "bets": 3,
+     "note": "meno di 20 giocate"
+    },
+    "Premier League": {
+     "bets": 10,
+     "note": "meno di 20 giocate"
+    },
+    "Serie A": {
+     "bets": 9,
+     "note": "meno di 20 giocate"
+    }
+   },
+   "season": {
+    "2023/2024": {
+     "bets": 17,
+     "note": "meno di 20 giocate"
+    },
+    "2024/2025": {
+     "bets": 15,
+     "note": "meno di 20 giocate"
+    },
+    "2025/2026": {
+     "bets": 9,
+     "note": "meno di 20 giocate"
+    }
+   }
+  },
+  "3b-P|Migliore quota italiana (B365/BW/WH)": {
+   "total": {
+    "bets": 50,
+    "meanOdds": 2.1544,
+    "winRate": 0.54,
+    "expectedWinRateStrategy": 0.5252131305235606,
+    "expectedWinRatePinnacleClose": 0.5608544129528898,
+    "roi": 0.032799999999999996,
+    "roiCi95": [
+     -0.3053184693877551,
+     0.35869265630780617
+    ],
+    "roiVerdict": "non dimostrato",
+    "clv": 0.03368172694278862,
+    "clvCi95": [
+     0.016297686998253475,
+     0.051885423822138316
+    ],
+    "clvVerdict": "positivo",
+    "profitUnits": 1.64,
+    "maxDrawdownUnits": 5.51,
+    "byOutcome": {
+     "homeWin": 28,
+     "draw": 0,
+     "awayWin": 7,
+     "over25": 2,
+     "under25": 13
+    }
+   },
+   "league": {
+    "Bundesliga": {
+     "bets": 10,
+     "note": "meno di 20 giocate"
+    },
+    "La Liga": {
+     "bets": 11,
+     "note": "meno di 20 giocate"
+    },
+    "Ligue 1": {
+     "bets": 8,
+     "note": "meno di 20 giocate"
+    },
+    "Premier League": {
+     "bets": 13,
+     "note": "meno di 20 giocate"
+    },
+    "Serie A": {
+     "bets": 8,
+     "note": "meno di 20 giocate"
+    }
+   },
+   "season": {
+    "2023/2024": {
+     "bets": 21,
+     "meanOdds": 2.2604761904761905,
+     "winRate": 0.47619047619047616,
+     "expectedWinRateStrategy": 0.5177104063421167,
+     "expectedWinRatePinnacleClose": 0.545547499801982,
+     "roi": -0.15095238095238092,
+     "roiCi95": [
+      -0.5576309523809523,
+      0.31339285714285686
+     ],
+     "roiVerdict": "non dimostrato",
+     "clv": 0.035324804483343346,
+     "clvCi95": [
+      0.013811223843763777,
+      0.05918930236949779
+     ],
+     "clvVerdict": "positivo",
+     "profitUnits": -3.1699999999999995,
+     "maxDrawdownUnits": 4.0,
+     "byOutcome": {
+      "homeWin": 13,
+      "draw": 0,
+      "awayWin": 1,
+      "over25": 1,
+      "under25": 6
+     }
+    },
+    "2024/2025": {
+     "bets": 18,
+     "note": "meno di 20 giocate"
+    },
+    "2025/2026": {
+     "bets": 11,
+     "note": "meno di 20 giocate"
+    }
+   }
+  },
+  "appaiato A-P|Migliore quota italiana (B365/BW/WH)": {
+   "profit": {
+    "meanPerMatch": -0.001345444223673006,
+    "ci95": [
+     -0.003569986704215754,
+     0.0008845304002906069
+    ],
+    "verdict": "non dimostrato",
+    "totalUnits": -4.74
+   },
+   "clv": {
+    "meanPerMatch": -0.00019914344945642988,
+    "ci95": [
+     -0.000376082783209664,
+     -3.692190380656007e-05
+    ],
+    "verdict": "negativo",
+    "totalUnits": -0.7015823724350024
+   },
+   "overlap": {
+    "stessoEsito": {
+     "bets": 34,
+     "meanOdds": 2.4091176470588236,
+     "winRate": 0.47058823529411764,
+     "expectedWinRateStrategy": 0.5177316966629748,
+     "expectedWinRatePinnacleClose": 0.5210530584710426,
+     "roi": 0.00794117647058823,
+     "roiCi95": [
+      -0.41758333333333336,
+      0.4677567226890754
+     ],
+     "roiVerdict": "non dimostrato",
+     "clv": 0.038062090951563265,
+     "clvCi95": [
+      0.015350914264723537,
+      0.06290492951786936
+     ],
+     "clvVerdict": "positivo",
+     "profitUnits": 0.2699999999999998,
+     "maxDrawdownUnits": 5.0,
+     "byOutcome": {
+      "homeWin": 17,
+      "draw": 0,
+      "awayWin": 4,
+      "over25": 0,
+      "under25": 13
+     }
+    },
+    "esitoDiverso_A": {
+     "bets": 0,
+     "note": "meno di 20 giocate"
+    },
+    "esitoDiverso_P": {
+     "bets": 0,
+     "note": "meno di 20 giocate"
+    },
+    "soloA": {
+     "bets": 7,
+     "note": "meno di 20 giocate"
+    },
+    "soloP": {
+     "bets": 16,
+     "note": "meno di 20 giocate"
+    }
+   }
+  }
+ },
+ "check2": {
+  "total": {
+   "bets": 41,
+   "meanOdds": 2.4585365853658536,
+   "winRate": 0.43902439024390244,
+   "expectedWinRateStrategy": 0.533167066195973,
+   "expectedWinRatePinnacleClose": 0.5031242222354602,
+   "roi": -0.07560975609756097,
+   "roiCi95": [
+    -0.46170950594121335,
+    0.33207499999999984
+   ],
+   "roiVerdict": "non dimostrato",
+   "clv": 0.0239635115781568,
+   "clvCi95": [
+    0.0022006221803449505,
+    0.049977148647186116
+   ],
+   "clvVerdict": "positivo",
+   "profitUnits": -3.0999999999999996,
+   "maxDrawdownUnits": 7.91,
+   "byOutcome": {
+    "homeWin": 19,
+    "draw": 0,
+    "awayWin": 8,
+    "over25": 0,
+    "under25": 14
+   }
+  },
+  "league": {
+   "Bundesliga": {
+    "bets": 8,
+    "note": "meno di 20 giocate"
+   },
+   "La Liga": {
+    "bets": 11,
+    "note": "meno di 20 giocate"
+   },
+   "Ligue 1": {
+    "bets": 3,
+    "note": "meno di 20 giocate"
+   },
+   "Premier League": {
+    "bets": 10,
+    "note": "meno di 20 giocate"
+   },
+   "Serie A": {
+    "bets": 9,
+    "note": "meno di 20 giocate"
+   }
+  },
+  "season": {
+   "2023/2024": {
+    "bets": 17,
+    "note": "meno di 20 giocate"
+   },
+   "2024/2025": {
+    "bets": 15,
+    "note": "meno di 20 giocate"
+   },
+   "2025/2026": {
+    "bets": 9,
+    "note": "meno di 20 giocate"
+   }
+  },
+  "betsPerYear": {
+   "2023/2024": 21.15340909090909,
+   "2024/2025": 18.664772727272727,
+   "2025/2026": 22.302687411598303
+  },
+  "byBookmaker": {
+   "B365": 17,
+   "B365+BW": 1,
+   "BW": 19,
+   "BW+WH": 1,
+   "WH": 3
+  }
+ }
+}

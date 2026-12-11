@@ -1,0 +1,529 @@
+{
+ "protocolSha256": {
+  "PROTOCOLLO.md": "ddb6339e2d1c4ede1f6b2dc431bfaaeba04e55b94a38bb7cb0f62a8f1200178b",
+  "PROTOCOLLO-PUNTATA-DINAMICA.md": "a6207640b66475e7c86a72da33c54cafcd223c312e14e9209458be7b0750266c"
+ },
+ "matches": 3523,
+ "results": {
+  "A precedente|Bet365": {
+   "bets": 2641,
+   "stakePercentMedian": 0.7,
+   "confidence": {
+    "HIGH": 1118,
+    "MEDIUM": 828,
+    "LOW": 695
+   },
+   "dynamic": {
+    "placed": 2641,
+    "skippedForBalance": 0,
+    "finalEuro": 43.9,
+    "changePercent": -95.61,
+    "maxDrawdownEuro": 958.61,
+    "maxDrawdownPercent": 95.86099999999999,
+    "stakedEuro": 5969.81,
+    "profitEuro": -956.1,
+    "returnOnStakedPercent": -16.01558508562249,
+    "bySeason": {
+     "2023/2024": {
+      "startEuro": 1000.0,
+      "endEuro": 176.94,
+      "changePercent": -82.306
+     },
+     "2024/2025": {
+      "startEuro": 176.94,
+      "endEuro": 72.36,
+      "changePercent": -59.10478128179044
+     },
+     "2025/2026": {
+      "startEuro": 72.36,
+      "endEuro": 43.9,
+      "changePercent": -39.33112216694306
+     }
+    }
+   },
+   "fixed10": {
+    "placed": 2641,
+    "skippedForBalance": 0,
+    "finalEuro": -1870.7,
+    "changePercent": -287.07,
+    "maxDrawdownEuro": 2929.5,
+    "maxDrawdownPercent": 292.95,
+    "stakedEuro": 26410.0,
+    "profitEuro": -2870.7,
+    "returnOnStakedPercent": -10.869746308216584,
+    "bySeason": {
+     "2023/2024": {
+      "startEuro": 1000.0,
+      "endEuro": -843.3,
+      "changePercent": -184.33
+     },
+     "2024/2025": {
+      "startEuro": -843.3,
+      "endEuro": -1315.7,
+      "changePercent": 56.018024427842995
+     },
+     "2025/2026": {
+      "startEuro": -1315.7,
+      "endEuro": -1870.7,
+      "changePercent": 42.182868435053585
+     }
+    }
+   }
+  },
+  "A precedente|Migliore quota (Max)": {
+   "bets": 3271,
+   "stakePercentMedian": 0.9,
+   "confidence": {
+    "HIGH": 1597,
+    "MEDIUM": 987,
+    "LOW": 687
+   },
+   "dynamic": {
+    "placed": 3271,
+    "skippedForBalance": 0,
+    "finalEuro": 169.78,
+    "changePercent": -83.022,
+    "maxDrawdownEuro": 840.7,
+    "maxDrawdownPercent": 84.07,
+    "stakedEuro": 12992.17,
+    "profitEuro": -830.22,
+    "returnOnStakedPercent": -6.390156532742413,
+    "bySeason": {
+     "2023/2024": {
+      "startEuro": 1000.0,
+      "endEuro": 251.1,
+      "changePercent": -74.89
+     },
+     "2024/2025": {
+      "startEuro": 251.1,
+      "endEuro": 278.59,
+      "changePercent": 10.947829549980087
+     },
+     "2025/2026": {
+      "startEuro": 278.59,
+      "endEuro": 169.78,
+      "changePercent": -39.05739617358843
+     }
+    }
+   },
+   "fixed10": {
+    "placed": 3271,
+    "skippedForBalance": 0,
+    "finalEuro": 68.1,
+    "changePercent": -93.19,
+    "maxDrawdownEuro": 1465.2,
+    "maxDrawdownPercent": 146.52,
+    "stakedEuro": 32710.0,
+    "profitEuro": -931.9,
+    "returnOnStakedPercent": -2.8489758483644145,
+    "bySeason": {
+     "2023/2024": {
+      "startEuro": 1000.0,
+      "endEuro": -271.6,
+      "changePercent": -127.16
+     },
+     "2024/2025": {
+      "startEuro": -271.6,
+      "endEuro": 485.9,
+      "changePercent": -278.90279823269515
+     },
+     "2025/2026": {
+      "startEuro": 485.9,
+      "endEuro": 68.1,
+      "changePercent": -85.98477052891542
+     }
+    }
+   }
+  },
+  "A attuale|Bet365": {
+   "bets": 3,
+   "stakePercentMedian": 0.25,
+   "confidence": {
+    "HIGH": 0,
+    "MEDIUM": 0,
+    "LOW": 3
+   },
+   "dynamic": {
+    "placed": 3,
+    "skippedForBalance": 0,
+    "finalEuro": 1006.81,
+    "changePercent": 0.681,
+    "maxDrawdownEuro": 2.52,
+    "maxDrawdownPercent": 0.25,
+    "stakedEuro": 7.51,
+    "profitEuro": 6.81,
+    "returnOnStakedPercent": 90.67909454061251,
+    "bySeason": {
+     "2023/2024": {
+      "startEuro": 1000.0,
+      "endEuro": 997.5,
+      "changePercent": -0.25
+     },
+     "2024/2025": {
+      "startEuro": 997.5,
+      "endEuro": 1009.33,
+      "changePercent": 1.1859649122807017
+     },
+     "2025/2026": {
+      "startEuro": 1009.33,
+      "endEuro": 1006.81,
+      "changePercent": -0.2496705735487898
+     }
+    }
+   },
+   "fixed10": {
+    "placed": 3,
+    "skippedForBalance": 0,
+    "finalEuro": 1027.5,
+    "changePercent": 2.75,
+    "maxDrawdownEuro": 10.0,
+    "maxDrawdownPercent": 1.0,
+    "stakedEuro": 30.0,
+    "profitEuro": 27.5,
+    "returnOnStakedPercent": 91.66666666666667,
+    "bySeason": {
+     "2023/2024": {
+      "startEuro": 1000.0,
+      "endEuro": 990.0,
+      "changePercent": -1.0
+     },
+     "2024/2025": {
+      "startEuro": 990.0,
+      "endEuro": 1037.5,
+      "changePercent": 4.797979797979798
+     },
+     "2025/2026": {
+      "startEuro": 1037.5,
+      "endEuro": 1027.5,
+      "changePercent": -0.963855421686747
+     }
+    }
+   }
+  },
+  "A attuale|Migliore quota (Max)": {
+   "bets": 193,
+   "stakePercentMedian": 0.25,
+   "confidence": {
+    "HIGH": 4,
+    "MEDIUM": 1,
+    "LOW": 188
+   },
+   "dynamic": {
+    "placed": 193,
+    "skippedForBalance": 0,
+    "finalEuro": 1009.12,
+    "changePercent": 0.912,
+    "maxDrawdownEuro": 88.43,
+    "maxDrawdownPercent": 8.751113310242454,
+    "stakedEuro": 525.74,
+    "profitEuro": 9.12,
+    "returnOnStakedPercent": 1.7346977593487276,
+    "bySeason": {
+     "2023/2024": {
+      "startEuro": 1000.0,
+      "endEuro": 953.79,
+      "changePercent": -4.621
+     },
+     "2024/2025": {
+      "startEuro": 953.79,
+      "endEuro": 989.26,
+      "changePercent": 3.718847964436616
+     },
+     "2025/2026": {
+      "startEuro": 989.26,
+      "endEuro": 1009.12,
+      "changePercent": 2.007561207367123
+     }
+    }
+   },
+   "fixed10": {
+    "placed": 193,
+    "skippedForBalance": 0,
+    "finalEuro": 727.9,
+    "changePercent": -27.21,
+    "maxDrawdownEuro": 384.0,
+    "maxDrawdownPercent": 36.85220729366603,
+    "stakedEuro": 1930.0,
+    "profitEuro": -272.1,
+    "returnOnStakedPercent": -14.098445595854923,
+    "bySeason": {
+     "2023/2024": {
+      "startEuro": 1000.0,
+      "endEuro": 791.0,
+      "changePercent": -20.9
+     },
+     "2024/2025": {
+      "startEuro": 791.0,
+      "endEuro": 787.9,
+      "changePercent": -0.3919089759797724
+     },
+     "2025/2026": {
+      "startEuro": 787.9,
+      "endEuro": 727.9,
+      "changePercent": -7.615179591318696
+     }
+    }
+   }
+  },
+  "A proposta 3a|Bet365": {
+   "bets": 2326,
+   "stakePercentMedian": 0.32,
+   "confidence": {
+    "HIGH": 743,
+    "MEDIUM": 207,
+    "LOW": 1376
+   },
+   "dynamic": {
+    "placed": 2326,
+    "skippedForBalance": 0,
+    "finalEuro": 341.98,
+    "changePercent": -65.802,
+    "maxDrawdownEuro": 769.19,
+    "maxDrawdownPercent": 70.20783322228206,
+    "stakedEuro": 13156.47,
+    "profitEuro": -658.02,
+    "returnOnStakedPercent": -5.001493561722864,
+    "bySeason": {
+     "2023/2024": {
+      "startEuro": 1000.0,
+      "endEuro": 641.99,
+      "changePercent": -35.801
+     },
+     "2024/2025": {
+      "startEuro": 641.99,
+      "endEuro": 481.54,
+      "changePercent": -24.992601130858738
+     },
+     "2025/2026": {
+      "startEuro": 481.54,
+      "endEuro": 341.98,
+      "changePercent": -28.98201603189766
+     }
+    }
+   },
+   "fixed10": {
+    "placed": 2326,
+    "skippedForBalance": 0,
+    "finalEuro": -213.1,
+    "changePercent": -121.31,
+    "maxDrawdownEuro": 1481.7,
+    "maxDrawdownPercent": 122.9932763343571,
+    "stakedEuro": 23260.0,
+    "profitEuro": -1213.1,
+    "returnOnStakedPercent": -5.2153912295786755,
+    "bySeason": {
+     "2023/2024": {
+      "startEuro": 1000.0,
+      "endEuro": 718.8,
+      "changePercent": -28.12
+     },
+     "2024/2025": {
+      "startEuro": 718.8,
+      "endEuro": 311.9,
+      "changePercent": -56.60823594880356
+     },
+     "2025/2026": {
+      "startEuro": 311.9,
+      "endEuro": -213.1,
+      "changePercent": -168.3231805065726
+     }
+    }
+   }
+  },
+  "A proposta 3a|Migliore quota (Max)": {
+   "bets": 2634,
+   "stakePercentMedian": 0.47,
+   "confidence": {
+    "HIGH": 940,
+    "MEDIUM": 266,
+    "LOW": 1428
+   },
+   "dynamic": {
+    "placed": 2634,
+    "skippedForBalance": 0,
+    "finalEuro": 755.36,
+    "changePercent": -24.464,
+    "maxDrawdownEuro": 588.99,
+    "maxDrawdownPercent": 44.72617094951704,
+    "stakedEuro": 25517.01,
+    "profitEuro": -244.64,
+    "returnOnStakedPercent": -0.9587330177007416,
+    "bySeason": {
+     "2023/2024": {
+      "startEuro": 1000.0,
+      "endEuro": 912.82,
+      "changePercent": -8.718
+     },
+     "2024/2025": {
+      "startEuro": 912.82,
+      "endEuro": 1046.44,
+      "changePercent": 14.638154291097916
+     },
+     "2025/2026": {
+      "startEuro": 1046.44,
+      "endEuro": 755.36,
+      "changePercent": -27.816214976491725
+     }
+    }
+   },
+   "fixed10": {
+    "placed": 2634,
+    "skippedForBalance": 0,
+    "finalEuro": 542.3,
+    "changePercent": -45.77,
+    "maxDrawdownEuro": 836.6,
+    "maxDrawdownPercent": 63.22073603869115,
+    "stakedEuro": 26340.0,
+    "profitEuro": -457.7,
+    "returnOnStakedPercent": -1.737661351556568,
+    "bySeason": {
+     "2023/2024": {
+      "startEuro": 1000.0,
+      "endEuro": 1012.4,
+      "changePercent": 1.24
+     },
+     "2024/2025": {
+      "startEuro": 1012.4,
+      "endEuro": 949.2,
+      "changePercent": -6.242591860924536
+     },
+     "2025/2026": {
+      "startEuro": 949.2,
+      "endEuro": 542.3,
+      "changePercent": -42.8676780446692
+     }
+    }
+   }
+  },
+  "A proposta 3b|Bet365": {
+   "bets": 20,
+   "stakePercentMedian": 1.13,
+   "confidence": {
+    "HIGH": 12,
+    "MEDIUM": 4,
+    "LOW": 4
+   },
+   "dynamic": {
+    "placed": 20,
+    "skippedForBalance": 0,
+    "finalEuro": 973.84,
+    "changePercent": -2.616,
+    "maxDrawdownEuro": 103.36,
+    "maxDrawdownPercent": 10.079673892903465,
+    "stakedEuro": 237.94,
+    "profitEuro": -26.16,
+    "returnOnStakedPercent": -10.994368328149953,
+    "bySeason": {
+     "2023/2024": {
+      "startEuro": 1000.0,
+      "endEuro": 966.33,
+      "changePercent": -3.367
+     },
+     "2024/2025": {
+      "startEuro": 966.33,
+      "endEuro": 973.34,
+      "changePercent": 0.7254250618318794
+     },
+     "2025/2026": {
+      "startEuro": 973.34,
+      "endEuro": 973.84,
+      "changePercent": 0.05136951116773173
+     }
+    }
+   },
+   "fixed10": {
+    "placed": 20,
+    "skippedForBalance": 0,
+    "finalEuro": 1007.8,
+    "changePercent": 0.78,
+    "maxDrawdownEuro": 50.0,
+    "maxDrawdownPercent": 4.817883985353633,
+    "stakedEuro": 200.0,
+    "profitEuro": 7.8,
+    "returnOnStakedPercent": 3.9,
+    "bySeason": {
+     "2023/2024": {
+      "startEuro": 1000.0,
+      "endEuro": 986.1,
+      "changePercent": -1.39
+     },
+     "2024/2025": {
+      "startEuro": 986.1,
+      "endEuro": 1027.8,
+      "changePercent": 4.228780042592029
+     },
+     "2025/2026": {
+      "startEuro": 1027.8,
+      "endEuro": 1007.8,
+      "changePercent": -1.9459038723487059
+     }
+    }
+   }
+  },
+  "A proposta 3b|Migliore quota (Max)": {
+   "bets": 718,
+   "stakePercentMedian": 0.25,
+   "confidence": {
+    "HIGH": 186,
+    "MEDIUM": 59,
+    "LOW": 473
+   },
+   "dynamic": {
+    "placed": 718,
+    "skippedForBalance": 0,
+    "finalEuro": 1509.0,
+    "changePercent": 50.9,
+    "maxDrawdownEuro": 271.03,
+    "maxDrawdownPercent": 17.47171635777599,
+    "stakedEuro": 7170.68,
+    "profitEuro": 509.0,
+    "returnOnStakedPercent": 7.098350505112486,
+    "bySeason": {
+     "2023/2024": {
+      "startEuro": 1000.0,
+      "endEuro": 1256.34,
+      "changePercent": 25.634
+     },
+     "2024/2025": {
+      "startEuro": 1256.34,
+      "endEuro": 1380.85,
+      "changePercent": 9.910533772704841
+     },
+     "2025/2026": {
+      "startEuro": 1380.85,
+      "endEuro": 1509.0,
+      "changePercent": 9.280515624434225
+     }
+    }
+   },
+   "fixed10": {
+    "placed": 718,
+    "skippedForBalance": 0,
+    "finalEuro": 1375.6,
+    "changePercent": 37.56,
+    "maxDrawdownEuro": 94.9,
+    "maxDrawdownPercent": 6.945256185466589,
+    "stakedEuro": 7180.0,
+    "profitEuro": 375.6,
+    "returnOnStakedPercent": 5.231197771587744,
+    "bySeason": {
+     "2023/2024": {
+      "startEuro": 1000.0,
+      "endEuro": 1272.2,
+      "changePercent": 27.22
+     },
+     "2024/2025": {
+      "startEuro": 1272.2,
+      "endEuro": 1376.0,
+      "changePercent": 8.159094481999686
+     },
+     "2025/2026": {
+      "startEuro": 1376.0,
+      "endEuro": 1375.6,
+      "changePercent": -0.029069767441860465
+     }
+    }
+   }
+  }
+ }
+}

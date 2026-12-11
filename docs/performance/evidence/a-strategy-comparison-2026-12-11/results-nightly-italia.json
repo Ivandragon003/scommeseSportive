@@ -1,0 +1,127 @@
+{
+ "protocolSha256": "c94df9c526d0a85fc0b46c0e452202ed84e17ea72f22786c6d7acf524b7e03ef",
+ "scope": {
+  "responses": 8605,
+  "matches": 418,
+  "kickoffFrom": "2026-05-08T18:30:00Z",
+  "kickoffTo": "2026-12-11T19:45:00Z",
+  "picks3bWithoutModel": 395,
+  "picksWithItalianPriceAboveFair": 89
+ },
+ "groups": {
+  "italianSite": [
+   "Codere (IT)"
+  ],
+  "italianBrandForeignPrice": [
+   "888sport",
+   "Betfair",
+   "LeoVegas (SE)",
+   "Betsson",
+   "Marathon Bet",
+   "William Hill",
+   "Winamax (FR)",
+   "Winamax (DE)"
+  ]
+ },
+ "bookmakers": {
+  "Codere (IT)": {
+   "quoted": 1643,
+   "best": 33,
+   "aboveFairComparable": 1446,
+   "aboveFair": 3,
+   "pick": {
+    "quoted": 351,
+    "best": 16,
+    "aboveFair": 2
+   }
+  },
+  "888sport": {
+   "quoted": 942,
+   "best": 6,
+   "aboveFairComparable": 933,
+   "aboveFair": 1,
+   "pick": {
+    "quoted": 197,
+    "best": 4,
+    "aboveFair": 0
+   }
+  },
+  "Betfair": {
+   "quoted": 1227,
+   "best": 989,
+   "aboveFairComparable": 1170,
+   "aboveFair": 360,
+   "pick": {
+    "quoted": 237,
+    "best": 184,
+    "aboveFair": 73
+   }
+  },
+  "LeoVegas (SE)": {
+   "quoted": 1613,
+   "best": 288,
+   "aboveFairComparable": 1443,
+   "aboveFair": 56,
+   "pick": {
+    "quoted": 335,
+    "best": 69,
+    "aboveFair": 14
+   }
+  },
+  "Betsson": {
+   "quoted": 1931,
+   "best": 461,
+   "aboveFairComparable": 1566,
+   "aboveFair": 19,
+   "pick": {
+    "quoted": 384,
+    "best": 75,
+    "aboveFair": 2
+   }
+  },
+  "Marathon Bet": {
+   "quoted": 1355,
+   "best": 233,
+   "aboveFairComparable": 1273,
+   "aboveFair": 39,
+   "pick": {
+    "quoted": 269,
+    "best": 55,
+    "aboveFair": 9
+   }
+  },
+  "William Hill": {
+   "quoted": 1979,
+   "best": 253,
+   "aboveFairComparable": 1601,
+   "aboveFair": 3,
+   "pick": {
+    "quoted": 393,
+    "best": 62,
+    "aboveFair": 1
+   }
+  },
+  "Winamax (FR)": {
+   "quoted": 1197,
+   "best": 3,
+   "aboveFairComparable": 1185,
+   "aboveFair": 1,
+   "pick": {
+    "quoted": 242,
+    "best": 0,
+    "aboveFair": 0
+   }
+  },
+  "Winamax (DE)": {
+   "quoted": 1170,
+   "best": 82,
+   "aboveFairComparable": 1158,
+   "aboveFair": 10,
+   "pick": {
+    "quoted": 238,
+    "best": 1,
+    "aboveFair": 1
+   }
+  }
+ }
+}
