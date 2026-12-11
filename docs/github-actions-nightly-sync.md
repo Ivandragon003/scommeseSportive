@@ -16,6 +16,26 @@ Il workflow dichiara tre trigger con timezone `Europe/Rome`: principale alle
 non è uno scheduler al minuto e non realizza un'esecuzione T−15 dal kickoff.
 La concorrenza `nightly-sync`, con `cancel-in-progress: false`, serializza i run.
 
+Il [workflow di riserva](../.github/workflows/nightly-fallback.yml) controlla
+la cronologia della Nightly quando termina un avvio programmato su `main`
+del watchdog, della raccolta cartellini o della raccolta prospettica A.
+Anche un job di raccolta saltato offre un'occasione di controllo. Dalle
+**03:07 italiane**, con Nightly attiva e le variabili
+`RESEARCH_NIGHTLY_ENABLED` e `RESEARCH_NIGHTLY_RECOMMENDATION_ENABLED` a
+`true`, la prima occasione priva di un tentativo ordinario avvia
+`nightly-sync.yml` su `main` con gli input predefiniti. Un tentativo ordinario
+già presente, anche fallito o in coda, lascia gli eventuali retry ai cron
+abituali. Il dispatch di riserva conta esso stesso come tentativo della giornata.
+Restano validi il guard e i controlli pre-kickoff del workflow ordinario.
+
+Il controllo usa solo metadati GitHub e il token temporaneo del job. Gli
+avvii manuali di **Nightly A/C fallback** eseguono una simulazione in sola
+lettura. I log riportano `would_dispatch`, `daily_run_present` con l'ID
+esistente, o il motivo del blocco. In automatico `ordinary_nightly_dispatched`
+indica che GitHub ha accettato il dispatch. Per l'esito delle giocate verificare
+il run Nightly e il registro A/C. Tutti gli eventi dipendono dalla consegna
+di GitHub Actions, quindi l'orario effettivo può variare anche a PC spento.
+
 Prima di npm, build e accesso al DB, il
 [guard](../backend/scripts/nightly-schedule-guard.js) legge le API GitHub.
 Un completamento A/C valido richiede nello stesso job i passi riusciti

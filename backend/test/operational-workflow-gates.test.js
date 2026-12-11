@@ -75,6 +75,32 @@ test('publication audit rejects injected secrets, operational commands and indir
   assert.throws(() => checkWorkflowSources({ ...sources, 'indirect.yml': "on:\n  workflow_run:\n    workflows: ['CI']\n    types: [completed]\njobs:\n  operate:\n    runs-on: ubuntu-latest\n" }));
 });
 
+test('only the Nightly fallback admits the three strictly scoped upstream schedules', () => {
+  const sources = { 'calibration-warm.yml': calibration, 'ci.yml': ci, 'model-a-prospective.yml': collection };
+  const source = workflow('nightly-fallback.yml');
+  const inspect = (changed) => checkWorkflowSources({ ...sources, 'nightly-fallback.yml': changed });
+  assert.equal(inspect(source).length, 4);
+  for (const [from, to] of [
+    ["'Card odds collection'", "'CI', 'Card odds collection'"],
+    ['  workflow_dispatch:', '  push:'],
+    ['  workflow_run:', '  schedule:'],
+    ['types: [completed]', 'types: [requested]'],
+    ['branches: [main]', "branches: ['**']"],
+    ["github.ref == 'refs/heads/main'", 'true'],
+    ["github.event.workflow_run.event == 'schedule'", 'true'],
+    ['github.event.workflow_run.head_repository.full_name == github.repository', 'true'],
+    ["vars.RESEARCH_NIGHTLY_RECOMMENDATION_ENABLED == 'true'", 'true'],
+    ["vars.RESEARCH_NIGHTLY_ENABLED == 'true'", 'true'],
+    ['ref: ${{ github.sha }}', 'ref: ${{ github.event.workflow_run.head_sha }}'],
+    ['${{ github.token }}', '${{ secrets.OTHER }}'],
+  ]) {
+    const changed = source.replace(from, to);
+    assert.notEqual(changed, source);
+    assert.throws(() => inspect(changed));
+  }
+  assert.throws(() => checkWorkflowSources({ ...sources, 'other.yml': source }));
+});
+
 test('post-collection read-only monitoring retains opt-in, failure status and aggregate diagnostics', () => {
   assert.equal(validateCollectionWorkflow(collection), true);
   for (const changed of [

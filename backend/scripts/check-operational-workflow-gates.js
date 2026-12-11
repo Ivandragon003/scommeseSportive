@@ -111,6 +111,33 @@ function validateCiWorkflow(source) {
   return true;
 }
 
+function validateNightlyFallback(source) {
+  const trigger = topLevelBlock(source, 'on').trimEnd();
+  requireCondition(trigger === [
+    '  workflow_run:',
+    "    workflows: ['Card odds collection', 'Collect prospective Model A observations', 'Nightly virtual betting watchdog']",
+    '    types: [completed]',
+    '    branches: [main]',
+    '  workflow_dispatch:',
+  ].join('\n'), 'Nightly fallback requires completed runs of the three named workflows on main or a manual verification');
+  const jobs = topLevelBlock(source, 'jobs');
+  requireOnlyJob(jobs, 'check');
+  const expectedGate = [
+    '    if: >-',
+    "      github.ref == 'refs/heads/main' &&",
+    "      vars.RESEARCH_NIGHTLY_ENABLED == 'true' &&",
+    "      vars.RESEARCH_NIGHTLY_RECOMMENDATION_ENABLED == 'true' &&",
+    "      (github.event_name == 'workflow_dispatch' ||",
+    "       (github.event.workflow_run.event == 'schedule' &&",
+    '        github.event.workflow_run.head_repository.full_name == github.repository))',
+  ].join('\n');
+  const gates = jobs.match(/^ {4}if:[^\n]*(?:\n {6,}[^\n]+)*/gm) ?? [];
+  requireCondition(gates.length === 1 && gates[0] === expectedGate, 'Nightly fallback requires enabled A/C and scheduled main-repository runs or a manual verification');
+  requireCondition((jobs.match(/^ +ref:.*$/gm) ?? []).join('') === '          ref: ${{ github.sha }}',
+    'Nightly fallback may only check out its trusted revision');
+  requireCondition(!/secrets\s*(?:\.|\[)/i.test(source), 'Nightly fallback cannot receive repository secrets');
+}
+
 function checkWorkflowSources(sources) {
   requireCondition(typeof sources['calibration-warm.yml'] === 'string', 'Missing calibration workflow');
   requireCondition(typeof sources['ci.yml'] === 'string', 'Missing ordinary CI workflow');
@@ -127,7 +154,9 @@ function checkWorkflowSources(sources) {
       requireCondition(!/\bTURSO_(?:DATABASE_URL|AUTH_TOKEN|WATCHDOG_READONLY_TOKEN)\b/.test(source), `${file}: publication workflows must not receive operational database configuration`);
       requireCondition(!/calibration:warm|nightly-sync\.sh|model-a-prospective-collect|check-model-a-prospective|hostless:integration|deploy[-_ ]?hook|\b(?:render|vercel|flyctl)\s+deploy\b/i.test(source), `${file}: publication cannot run operational or deployment commands`);
     }
-    if (events.includes('workflow_run')) {
+    if (file === 'nightly-fallback.yml') {
+      validateNightlyFallback(source);
+    } else if (events.includes('workflow_run')) {
       const trigger = topLevelBlock(source, 'on');
       requireCondition(/workflows: \['Nightly Sync'\]/.test(trigger), `${file}: workflow_run source needs explicit review to exclude publication-triggered operations`);
     }

@@ -1,0 +1,42 @@
+name: Nightly A/C fallback
+
+on:
+  workflow_run:
+    workflows: ['Card odds collection', 'Collect prospective Model A observations', 'Nightly virtual betting watchdog']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: nightly-fallback
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      vars.RESEARCH_NIGHTLY_ENABLED == 'true' &&
+      vars.RESEARCH_NIGHTLY_RECOMMENDATION_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'schedule' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Only the fallback's trusted revision, never the upstream workflow's code or artifacts.
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /backend/scripts/nightly-fallback.js
+            /backend/scripts/nightly-schedule-guard.js
+      - name: Check for a missing ordinary Nightly
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node backend/scripts/nightly-fallback.js
